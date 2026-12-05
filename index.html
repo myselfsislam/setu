@@ -2232,7 +2232,7 @@ var SHEETS={
     function r(a,b,c,cls){return '<tr class="'+(cls||'')+'"><th scope="row">'+a+(c?'<small>'+c+'</small>':'')+'</th><td>'+b+'</td></tr>';}
     return {title:'Match your bank balance',body:'<p class="small soft">How Setu works out “In your bank now” for '+mLabel(vm)+':</p><table class="calct">'+
       r(B.estimated?'Estimated pay':'Salary credited',gbp(B.sal),B.estimated?'You haven’t added this month’s real salary yet':'')+(B.carry?r('+ Carried from last month',gbp(B.carry)):'')+
-      r('− Bills paid from UK money',gbp(B.paid),B.paidList.length?B.paidList.map(function(b){return esc(b.c.name);}).join(', '):'None yet')+
+      (B.paidList.length?B.paidList.map(function(b){return r('− '+esc(b.c.name),gbp(cGBP(b.c,b.amt)));}).join(''):r('− Bills paid from UK money',gbp(0),'None yet'))+
       r('− Spending logged',gbp(B.spent))+(B.inv?r('− Investments logged',gbp(B.inv)):'')+(B.adj?r((B.adj<0?'− ':'+ ')+'Adjustment',gbp(Math.abs(B.adj))):'')+
       r('= In your bank now',gbp2(B.bank),'','tot big')+'</table>'+
       '<label class="field"><span>What your bank app shows now (£)</span><input id="recval" type="number" inputmode="decimal" step="any" placeholder="e.g. 7759.95"></label><div id="recout" aria-live="polite"></div>'};},
