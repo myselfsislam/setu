@@ -21,17 +21,26 @@
 
   let loaded = false;
   $: if ($appState.profile && !loaded) {
-    salary     = String(p.salary     ?? '');
-    payday     = String(p.payday     ?? 25);
-    pension    = String(p.pension    ?? '');
-    scot       = p.scot              ?? false;
-    rent       = String(p.rent       ?? '');
-    rentDay    = String(p.rentDay    ?? 1);
-    ukItems    = JSON.parse(JSON.stringify(p.ukItems ?? []));
-    everyday   = String(p.everyday   ?? '');
-    indiaOther = String(p.indiaOther ?? '');
-    name       = p.name              ?? '';
-    moved      = p.moved             ?? '';
+    salary     = String(p.salary  ?? '');
+    payday     = String(p.payday  ?? 25);
+    pension    = String(p.pension ?? '');
+    scot       = p.scot           ?? false;
+    rent       = String(p.rent    ?? '');
+    rentDay    = String(p.rentDay ?? 1);
+    // Legacy migration: old profiles had p.bills (number) with no ukItems array.
+    // Mirror ensureUkItems() from the legacy app.
+    if (Array.isArray(p.ukItems) && p.ukItems.length > 0) {
+      ukItems = JSON.parse(JSON.stringify(p.ukItems));
+    } else if ((p as any).bills > 0) {
+      ukItems = [{ id: 'bills', name: 'Bills', amt: +(p as any).bills, day: 1, from: '', every: 1 }];
+    } else {
+      ukItems = [];
+    }
+    everyday   = String(p.everyday ?? '');
+    // Legacy migration: old profiles used p.india before p.indiaOther existed.
+    indiaOther = String(p.indiaOther ?? (p as any).india ?? '');
+    name       = p.name  ?? '';
+    moved      = p.moved ?? '';
     loaded = true;
   }
 
@@ -52,10 +61,15 @@
       s.profile.rent       = parseFloat(rent)        || 0;
       s.profile.rentDay    = parseInt(rentDay)        || 1;
       s.profile.everyday   = parseFloat(everyday)    || 0;
-      s.profile.indiaOther = parseFloat(indiaOther)  || 0;
+      const indiaVal = parseFloat(indiaOther) || 0;
+      s.profile.indiaOther = indiaVal;
+      (s.profile as any).india = indiaVal; // keep legacy field in sync
       s.profile.name       = name.trim();
       s.profile.moved      = moved;
-      s.profile.ukItems    = ukItems.filter(x => x.name.trim() && +x.amt > 0);
+      const validItems = ukItems.filter(x => x.name.trim() && +x.amt > 0);
+      s.profile.ukItems = validItems;
+      // Recompute bills total (legacy field) so old app stays in sync
+      (s.profile as any).bills = validItems.reduce((t, x) => t + (+x.amt || 0) / (x.every || 1), 0);
     });
     toast = 'Saved';
     setTimeout(() => { toast = ''; }, 2000);
