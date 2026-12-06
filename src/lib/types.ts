@@ -22,6 +22,9 @@ export interface Profile {
   indiaItems?: IndiaItem[];
   ukItems?: UKItem[];
   autoPaid?: boolean;
+  rentDay?: number;    // day of month rent is due
+  everyday?: number;   // monthly spending budget GBP
+  moved?: string;      // ISO date moved to UK
 }
 
 export interface UKDebt {
