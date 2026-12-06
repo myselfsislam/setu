@@ -234,7 +234,6 @@
   }
 
   .no-bills { font-size: 14px; color: var(--soft); margin: 0; }
-  .no-bills a { color: var(--indigo); font-weight: 600; }
   .lnk { color: var(--indigo); font-weight: 600; padding: 0; font-size: inherit; }
 
   .all-paid {
@@ -310,5 +309,4 @@
     text-align: center; font-size: 13px; color: var(--faint);
     padding: 0 24px 8px; line-height: 1.6;
   }
-  .footer-note a { color: var(--indigo); }
 </style>

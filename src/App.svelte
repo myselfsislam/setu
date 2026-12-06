@@ -8,10 +8,21 @@
   import SettingsView from './views/Settings.svelte';
   import WealthView from './views/Wealth.svelte';
   import ComingSoon from './views/ComingSoon.svelte';
+  import { RESTORED_FLAG } from '$lib/backup';
+
+  let restoredMsg = false;
 
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
     refreshFx();
+    // Confirm a backup restore that just reloaded the page
+    try {
+      if (sessionStorage.getItem(RESTORED_FLAG)) {
+        sessionStorage.removeItem(RESTORED_FLAG);
+        restoredMsg = true;
+        setTimeout(() => { restoredMsg = false; }, 4000);
+      }
+    } catch {}
     // Reload state if another tab updates localStorage
     window.addEventListener('storage', e => {
       if (e.key === 'setu-v1') appState.reload();
@@ -41,6 +52,8 @@
     <ComingSoon {...COMING_SOON[$activeTab]} />
   {/if}
 
+  {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}
+
   <BottomNav />
 </div>
 
@@ -50,5 +63,11 @@
     display: flex;
     flex-direction: column;
     background: var(--bg);
+  }
+  .restored {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--nav-h) + var(--safe-b) + 14px); z-index: 120;
+    background: var(--ink); color: var(--card); font-size: 14px; font-weight: 600;
+    padding: 10px 16px; border-radius: 50px; box-shadow: var(--shadow-md); white-space: nowrap;
   }
 </style>

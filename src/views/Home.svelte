@@ -34,6 +34,11 @@
   // Nothing saved on this device at all (fresh browser, new phone, or home-screen app with its own storage)
   $: isEmpty = !$appState.profile && !($appState.items?.length) && !($appState.holdings?.length);
 
+  function openRestore() {
+    activeTab.set('settings');
+    setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
+  }
+
   // Time since moving to the UK
   $: UT = ukTime($appState);
   $: sinceTxt = UT
@@ -234,9 +239,12 @@
   {#if isEmpty}
   <div class="restore card" role="note">
     <p class="setup-title">Already use Setu?</p>
-    <p class="setup-sub">Your data isn't on this device yet. Open the full app and sign in to sync, or restore a backup file. Then come back here and everything will show.</p>
+    <p class="setup-sub">Your data isn't on this device yet. Restore your Setu backup file to bring everything back.</p>
     <p class="restore-warn">Don't add anything here first, or it could mix with your synced data.</p>
-    <a href="/setu/legacy.html" class="btn btn-primary btn-sm" target="_self">Restore my data</a>
+    <div class="restore-acts">
+      <button class="btn btn-primary btn-sm" on:click={openRestore}>Restore a backup file</button>
+      <a href="/setu/legacy.html" class="restore-sync" target="_self">I use sync instead →</a>
+    </div>
   </div>
   {/if}
 
@@ -460,6 +468,8 @@
   /* Restore prompt */
   .restore { margin: 4px 12px 12px; padding: 16px 18px; border: 1.5px solid var(--indigo); }
   .restore .setup-sub { margin-bottom: 8px; }
+  .restore-acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .restore-sync { font-size: 13px; font-weight: 600; color: var(--indigo); text-decoration: none; }
   .restore-warn { font-size: 12.5px; color: var(--rani); font-weight: 500; margin-bottom: 12px; }
 
   /* Setup prompt */

@@ -3,6 +3,11 @@
   import { takeHome } from '$lib/finance';
   import { gbp } from '$lib/format';
   import type { UKItem, AppState } from '$lib/types';
+  import BackupCard from '../components/BackupCard.svelte';
+  import { hasData } from '$lib/backup';
+
+  // Fresh device: show restore first so existing users get their data back before typing anything
+  const emptyAtOpen = !hasData($appState);
 
   $: p = $appState.profile ?? {} as NonNullable<AppState['profile']>;
 
@@ -133,6 +138,8 @@
     <h1 class="page-title">Settings</h1>
     {#if toast}<span class="save-toast">{toast}</span>{/if}
   </div>
+
+  {#if emptyAtOpen}<BackupCard />{/if}
 
   <!-- ======= PAY ======= -->
   <section class="card settings-section">
@@ -341,6 +348,8 @@
       </div>
     </div>
   </section>
+
+  {#if !emptyAtOpen}<BackupCard />{/if}
 
   <!-- ======= ADVANCED ======= -->
   <section class="card settings-section">

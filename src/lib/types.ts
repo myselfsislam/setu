@@ -104,6 +104,7 @@ export interface AppState {
   ap?: AutopilotRec[];     // autopilot records
   transfers?: Transfer[];
   lock?: boolean;
+  lastBackup?: number;     // ms timestamp of last backup download
   remind?: boolean;
 }
 
