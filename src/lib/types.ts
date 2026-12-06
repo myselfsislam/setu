@@ -48,8 +48,8 @@ export interface UKItem {
   id: string;
   name: string;
   amt: number;    // GBP
-  kind: string;
-  every: 'month' | 'quarter' | 'year';
+  kind?: string;
+  every: 1 | 3 | 6 | 12;  // months between payments
   from?: string;
   day?: number;
 }

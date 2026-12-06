@@ -5,6 +5,7 @@
   import HomeView from './views/Home.svelte';
   import SpendView from './views/Spend.svelte';
   import BillsView from './views/Bills.svelte';
+  import SettingsView from './views/Settings.svelte';
   import ComingSoon from './views/ComingSoon.svelte';
 
   onMount(() => {
@@ -25,10 +26,6 @@
       title: 'Your plan',
       description: 'Goals, freedom number, and ILR tracker are being rebuilt. Use the current version while we migrate it.',
     },
-    settings: {
-      title: 'Settings',
-      description: 'Settings are being promoted to a full view. Use the current version while we migrate it.',
-    },
   };
 </script>
 
@@ -39,6 +36,8 @@
     <SpendView />
   {:else if $activeTab === 'bills'}
     <BillsView />
+  {:else if $activeTab === 'settings'}
+    <SettingsView />
   {:else if $activeTab in COMING_SOON}
     <ComingSoon {...COMING_SOON[$activeTab]} />
   {/if}
