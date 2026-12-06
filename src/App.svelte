@@ -3,6 +3,8 @@
   import { activeTab, appState, fxRate, refreshFx } from '$lib/store';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
+  import SpendView from './views/Spend.svelte';
+  import BillsView from './views/Bills.svelte';
   import ComingSoon from './views/ComingSoon.svelte';
 
   onMount(() => {
@@ -15,14 +17,6 @@
   });
 
   const COMING_SOON: Record<string, { title: string; description: string }> = {
-    spend: {
-      title: 'Spending log',
-      description: 'The full spending log view is being rebuilt in the new architecture. Use the current version while we migrate it.',
-    },
-    bills: {
-      title: 'Bills & commitments',
-      description: 'Bill tracking and regular payments are being rebuilt. Use the current version while we migrate it.',
-    },
     wealth: {
       title: 'Wealth tracker',
       description: 'Portfolio, growth, and autopilot views are being rebuilt. Use the current version while we migrate it.',
@@ -41,6 +35,10 @@
 <div id="setu-app">
   {#if $activeTab === 'home'}
     <HomeView />
+  {:else if $activeTab === 'spend'}
+    <SpendView />
+  {:else if $activeTab === 'bills'}
+    <BillsView />
   {:else if $activeTab in COMING_SOON}
     <ComingSoon {...COMING_SOON[$activeTab]} />
   {/if}

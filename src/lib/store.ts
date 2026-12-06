@@ -34,8 +34,13 @@ function createAppStore() {
 
   return {
     subscribe,
+    // Mutable patch — mutates state in-place (use for simple field sets)
     patch(fn: (s: AppState) => void) {
       update(s => { fn(s); persist(s); return s; });
+    },
+    // Immutable update — returns new state (use in Spend/Sheet components)
+    update(fn: (s: AppState) => AppState) {
+      update(s => { const next = fn(s); persist(next); return next; });
     },
     reload() {
       set(loadState());

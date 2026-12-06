@@ -145,6 +145,137 @@ export function bankParts(state: AppState, vm: string, fx: number): BankParts {
   return { sal, estimated, carry, other: 0, moneyIn: sal + carry, paid, paidList, unpaidList, spent, inv, adj, bank };
 }
 
+// ── Bill commitment list for a month ─────────────────────────────────────────
+
+export interface Commitment {
+  key: string;
+  name: string;
+  amt: number;       // in source currency
+  amtGBP: number;   // GBP equivalent
+  cur: 'gbp' | 'inr';
+  day: number;       // day of month due
+  every: number;     // 1 = monthly, 3 = quarterly, 6 = biannual, 12 = annual
+  grp: 'uk' | 'in';
+  from: string;
+  paid: boolean;
+  due: string;       // YYYY-MM-DD
+  manual: boolean;   // was toggled by user
+}
+
+function isoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function periodBounds(state: AppState, vm: string): { start: Date; end: Date } {
+  const pd = payDay(state);
+  const [y, m] = vm.split('-').map(Number);
+  const dim = daysInMonth(y, m - 1);
+  const startD = Math.min(pd, dim);
+  const start = new Date(y, m - 1, startD, 12);
+
+  const ny = m === 12 ? y + 1 : y;
+  const nm = m === 12 ? 1 : m + 1;
+  const dim2 = daysInMonth(ny, nm - 1);
+  const endD = Math.min(pd - 1 || daysInMonth(y, m - 1), dim2);
+  const end = new Date(ny, nm - 1, endD, 23);
+  return { start, end };
+}
+
+function dueInMonth(state: AppState, vm: string, day: number): string {
+  const { start, end } = periodBounds(state, vm);
+  for (let k = 0; k < 2; k++) {
+    const ref = k === 0 ? start : new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    const dim = daysInMonth(ref.getFullYear(), ref.getMonth());
+    const d = new Date(ref.getFullYear(), ref.getMonth(), Math.min(day, dim), 12);
+    if (d >= new Date(start.getFullYear(), start.getMonth(), start.getDate()) &&
+        d <= new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23)) {
+      return isoDate(d);
+    }
+  }
+  return isoDate(start);
+}
+
+function mDiff(a: string, b: string): number {
+  const [ay, am] = a.split('-').map(Number);
+  const [by, bm] = b.split('-').map(Number);
+  return (by - ay) * 12 + (bm - am);
+}
+
+function cApplies(c: { from: string; every: number }, vm: string): boolean {
+  if (!c.from || vm >= c.from) {
+    if (c.every <= 1) return true;
+    const base = c.from || vm;
+    const diff = mDiff(base.slice(0, 7), vm);
+    return diff >= 0 && diff % c.every === 0;
+  }
+  return false;
+}
+
+export function billsFor(state: AppState, vm: string, fx: number): Commitment[] {
+  const p = state.profile;
+  if (!p) return [];
+  const pay = (state.pay ?? {}) as Record<string, Record<string, { st: string; amt?: number }>>;
+  const monthPay = pay[vm] ?? {};
+  const today = new Date().toISOString().slice(0, 10);
+  const autoPaid = p.autoPaid !== false;
+
+  function resolve(key: string, c: { amt: number; cur: 'gbp'|'inr'; day: number; every: number; from: string; name: string; grp: 'uk'|'in' }): Commitment {
+    const due = dueInMonth(state, vm, c.day);
+    const override = monthPay[key];
+    const amtGBP = c.cur === 'inr' ? (override?.amt ?? c.amt) / fx : (override?.amt ?? c.amt);
+    const paid = override
+      ? override.st === 'paid'
+      : autoPaid && due <= today;
+    return {
+      key, name: c.name, amt: c.amt, amtGBP, cur: c.cur,
+      day: c.day, every: c.every, grp: c.grp, from: c.from,
+      paid, due, manual: !!override,
+    };
+  }
+
+  const out: Commitment[] = [];
+
+  // Rent
+  if (+(p.rent ?? 0) > 0) {
+    const c = { amt: +p.rent!, cur: 'gbp' as const, day: +(p.rentDay ?? 1), every: 1, from: p.rentFrom ?? '', name: 'Rent', grp: 'uk' as const };
+    if (cApplies(c, vm)) out.push(resolve('rent', c));
+  }
+
+  // UK items
+  for (const x of p.ukItems ?? []) {
+    if (!(+x.amt > 0)) continue;
+    const c = { amt: +x.amt, cur: 'gbp' as const, day: +(x.day ?? 1), every: +(x.every ?? 1), from: x.from ?? '', name: x.name, grp: 'uk' as const };
+    if (cApplies(c, vm)) out.push(resolve('uk:' + x.id, c));
+  }
+
+  // UK debts
+  for (const x of p.ukDebts ?? []) {
+    if (!(+x.pay > 0)) continue;
+    const c = { amt: +x.pay, cur: 'gbp' as const, day: +(x.day ?? 1), every: 1, from: '', name: x.name || x.type || 'UK debt', grp: 'uk' as const };
+    out.push(resolve('ukd:' + x.id, c));
+  }
+
+  // India items
+  for (const x of p.indiaItems ?? []) {
+    if (!(+x.amt > 0)) continue;
+    const c = { amt: +x.amt, cur: 'inr' as const, day: +(x.day ?? 1), every: 1, from: x.from ?? '', name: x.name ?? (x.kind === 'invest' ? 'SIP / Investment' : 'India expense'), grp: 'in' as const };
+    if (cApplies(c, vm)) out.push(resolve(x.kind === 'invest' ? 'inv:' + x.id : 'in:' + x.id, c));
+  }
+
+  return out;
+}
+
+export function toggleBillPaid(state: AppState, vm: string, key: string, currentPaid: boolean, amt: number): AppState {
+  const pay = { ...(state.pay ?? {}) } as Record<string, Record<string, { st: string; amt?: number }>>;
+  pay[vm] = { ...(pay[vm] ?? {}) };
+  if (currentPaid) {
+    pay[vm][key] = { st: 'unpaid' };
+  } else {
+    pay[vm][key] = { st: 'paid', amt };
+  }
+  return { ...state, pay };
+}
+
 // ── Nudges ────────────────────────────────────────────────────────────────────
 
 export function computeNudges(state: AppState, vm: string, fx: number): Nudge[] {
