@@ -1,7 +1,8 @@
 <script lang="ts">
   import { derived } from 'svelte/store';
   import { appState, fxRate, viewMonth, dismissNudge } from '$lib/store';
-  import { mKey, addMonths, bankParts, computeNudges } from '$lib/finance';
+  import { mKey, addMonths, bankParts, computeNudges, ukTime } from '$lib/finance';
+  import { activeTab } from '$lib/store';
   import { gbp, inrCompact, mLabel } from '$lib/format';
   import NudgeCard from '../components/NudgeCard.svelte';
 
@@ -29,6 +30,14 @@
   }
 
   $: isCurrentMonth = vm === mKey($appState);
+
+  // Time since moving to the UK
+  $: UT = ukTime($appState);
+  $: sinceTxt = UT
+    ? [UT.years ? `${UT.years} yr${UT.years > 1 ? 's' : ''}` : '', UT.months ? `${UT.months} mo` : '']
+        .filter(Boolean).join(' ') || 'Less than a month'
+    : '';
+  const fmtDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
   // Balance sign
   $: balPos = B.bank >= 0;
@@ -184,6 +193,28 @@
       </tbody>
     </table>
   </div>
+  {/if}
+
+  <!-- Time in the UK -->
+  {#if UT}
+  <section class="card uk-days" aria-label="Time in the UK">
+    <div class="uk-main">
+      <span class="uk-num">{UT.days.toLocaleString('en-GB')}</span>
+      <span class="uk-unit">day{UT.days === 1 ? '' : 's'} since you moved to the UK</span>
+    </div>
+    <p class="uk-sub">
+      {sinceTxt} · since {fmtDate(new Date(UT.moved + 'T00:00Z'))}
+      {#if UT.away > 0}· {UT.away} day{UT.away === 1 ? '' : 's'} abroad, {UT.inUK.toLocaleString('en-GB')} in the UK{/if}
+    </p>
+    {#if UT.ilrApply}
+    <p class="uk-sub">Earliest ILR application: {fmtDate(UT.ilrApply)}</p>
+    {/if}
+  </section>
+  {:else}
+  <button class="card uk-days uk-empty" on:click={() => activeTab.set('settings')}>
+    <span class="uk-unit">Add the date you moved to the UK to count your days here</span>
+    <span class="uk-link">Settings →</span>
+  </button>
   {/if}
 
   <!-- Nudge card — one at a time, dismissible -->
@@ -396,6 +427,15 @@
 
   .dual { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
   .inr-sm { font-size: 11px; color: var(--soft); font-weight: 400; }
+
+  /* Time in the UK */
+  .uk-days { display: block; margin: 0 12px 12px; padding: 14px 18px; text-align: left; width: calc(100% - 24px); }
+  .uk-main { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .uk-num  { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--indigo); line-height: 1.1; }
+  .uk-unit { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .uk-sub  { font-size: 12.5px; color: var(--soft); margin-top: 4px; }
+  .uk-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .uk-link { font-size: 13px; font-weight: 600; color: var(--indigo); white-space: nowrap; }
 
   /* Nudge */
   .nudge-wrap { padding: 0 12px; margin-bottom: 10px; }

@@ -334,3 +334,50 @@ export function computeNudges(state: AppState, vm: string, fx: number): Nudge[] 
 
   return out;
 }
+
+// ── Time in the UK ───────────────────────────────────────────────────────────
+
+const DAYMS = 864e5;
+function dNum(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / DAYMS);
+}
+function todayNum(): number {
+  const t = new Date();
+  return Math.round(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DAYMS);
+}
+
+export interface UkTime {
+  moved: string;
+  days: number;       // days since the move date
+  years: number;
+  months: number;
+  away: number;       // whole days outside the UK (leave/return days count as in the UK)
+  inUK: number;       // days - away
+  ilrApply: Date | null; // earliest ILR application date (qualifying date − 28 days)
+}
+
+/** Days since moving to the UK, mirroring the legacy ILR tracker's rules. */
+export function ukTime(state: AppState): UkTime | null {
+  const moved = state.profile?.moved || state.ilr?.from;
+  if (!moved || !/^\d{4}-\d{2}-\d{2}$/.test(moved)) return null;
+  const st = dNum(moved), tn = todayNum();
+  const days = Math.max(0, tn - st);
+  let away = 0;
+  for (const t of state.ilr?.trips ?? []) {
+    if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(t.out || '')) continue;
+    const o = dNum(t.out);
+    if (o > tn) continue;
+    const end = t.back ? Math.min(dNum(t.back), tn + 1) : tn + 1;
+    away += Math.max(0, end - o - 1);
+  }
+  const from = new Date(moved + 'T12:00'), now = new Date();
+  let months = (now.getFullYear() - from.getFullYear()) * 12 + now.getMonth() - from.getMonth();
+  if (now.getDate() < from.getDate()) months--;
+  months = Math.max(0, months);
+  const ilrFrom = state.ilr?.from || moved;
+  const yrs = +(state.ilr?.years ?? 5) || 5;
+  const [fy, fm, fd] = ilrFrom.split('-').map(Number);
+  const ilrApply = new Date(Date.UTC(fy + yrs, fm - 1, fd) - 28 * DAYMS);
+  return { moved, days, years: Math.floor(months / 12), months: months % 12, away, inUK: Math.max(0, days - away), ilrApply };
+}

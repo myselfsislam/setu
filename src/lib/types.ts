@@ -98,18 +98,49 @@ export interface AppState {
   dismissedDupes?: string[];
   dismissedNudges?: string[];
   installSeen?: boolean;
-  ilr?: { trips?: Trip[] };
+  ilr?: { from?: string; years?: number; trips?: Trip[] };
+  holdings?: Holding[];    // recorded investments (shared with the legacy app)
+  split?: SplitPlan;       // monthly investment split planner
   ap?: AutopilotRec[];     // autopilot records
   transfers?: Transfer[];
   lock?: boolean;
   remind?: boolean;
 }
 
+// Legacy ILR trip shape: out = day left the UK, back = day returned (open if absent)
 export interface Trip {
-  id: string;
-  from: string;  // YYYY-MM-DD
-  to: string;
+  id?: string;
+  out: string;   // YYYY-MM-DD
+  back?: string;
   note?: string;
+}
+
+// Recorded investment. value/paid are in INR when cty === 'in', GBP when 'uk'.
+// Live-priced holdings (src mf/etf/stk) have value refreshed by the legacy app.
+export interface Holding {
+  id: string;
+  name: string;
+  cty: 'in' | 'uk';
+  type: string;
+  value: number;
+  paid: number;
+  hist?: [string, number][];
+  src?: string;
+  goal?: string;
+}
+
+export interface SplitPlan {
+  amt: number;          // monthly total, in `cur`
+  cur: 'inr' | 'gbp';
+  rate: number;         // 0 = use live rate
+  phase: number;        // 0..2
+  pct: number[];        // share per fund
+  ret: number;          // projection: yearly return %
+  step: number;         // yearly step-up %
+  years: number;
+  start: number | null; // existing India corpus (INR); null = use recorded India holdings
+  redirect: boolean;
+  view: 'm' | 'y';
 }
 
 export interface Transfer {

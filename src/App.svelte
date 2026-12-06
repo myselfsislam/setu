@@ -6,6 +6,7 @@
   import SpendView from './views/Spend.svelte';
   import BillsView from './views/Bills.svelte';
   import SettingsView from './views/Settings.svelte';
+  import WealthView from './views/Wealth.svelte';
   import ComingSoon from './views/ComingSoon.svelte';
 
   onMount(() => {
@@ -18,10 +19,6 @@
   });
 
   const COMING_SOON: Record<string, { title: string; description: string }> = {
-    wealth: {
-      title: 'Wealth tracker',
-      description: 'Portfolio, growth, and autopilot views are being rebuilt. Use the current version while we migrate it.',
-    },
     plan: {
       title: 'Your plan',
       description: 'Goals, freedom number, and ILR tracker are being rebuilt. Use the current version while we migrate it.',
@@ -36,6 +33,8 @@
     <SpendView />
   {:else if $activeTab === 'bills'}
     <BillsView />
+  {:else if $activeTab === 'wealth'}
+    <WealthView />
   {:else if $activeTab === 'settings'}
     <SettingsView />
   {:else if $activeTab in COMING_SOON}
