@@ -8,7 +8,7 @@
     <div class="coming-icon">🛠️</div>
     <h2 class="coming-title">{title}</h2>
     <p class="coming-desc">{description}</p>
-    <a href="/setu/" class="btn btn-primary">Use current version →</a>
+    <a href="/setu/legacy.html" class="btn btn-primary">Use current version →</a>
   </div>
 </div>
 

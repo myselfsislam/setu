@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState, fxRate, viewMonth } from '$lib/store';
+  import { appState, fxRate, viewMonth, activeTab } from '$lib/store';
   import { mKey, addMonths, billsFor, toggleBillPaid } from '$lib/finance';
   import { gbp, gbp2, inrCompact, mLabel } from '$lib/format';
   import type { Commitment } from '$lib/finance';
@@ -57,7 +57,7 @@
   <!-- Summary header -->
   <div class="summary-bar">
     {#if bills.length === 0}
-      <p class="no-bills">No bills set up yet. <a href="/setu/">Add them in settings →</a></p>
+      <p class="no-bills">No bills set up yet. <button class="lnk" on:click={() => activeTab.set('settings')}>Add them in Settings →</button></p>
     {:else if allPaid}
       <div class="all-paid">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -193,7 +193,7 @@
   <!-- Footer note -->
   {#if bills.length > 0}
   <p class="footer-note">
-    Tap a bill to toggle paid / unpaid. <a href="/setu/">Edit bills in settings →</a>
+    Tap a bill to toggle paid / unpaid. <button class="lnk" on:click={() => activeTab.set('settings')}>Edit bills in Settings →</button>
   </p>
   {/if}
 
@@ -235,6 +235,7 @@
 
   .no-bills { font-size: 14px; color: var(--soft); margin: 0; }
   .no-bills a { color: var(--indigo); font-weight: 600; }
+  .lnk { color: var(--indigo); font-weight: 600; padding: 0; font-size: inherit; }
 
   .all-paid {
     display: flex; align-items: center; gap: 10px;

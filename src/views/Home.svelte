@@ -31,6 +31,9 @@
 
   $: isCurrentMonth = vm === mKey($appState);
 
+  // Nothing saved on this device at all (fresh browser, new phone, or home-screen app with its own storage)
+  $: isEmpty = !$appState.profile && !($appState.items?.length) && !($appState.holdings?.length);
+
   // Time since moving to the UK
   $: UT = ukTime($appState);
   $: sinceTxt = UT
@@ -210,7 +213,7 @@
     <p class="uk-sub">Earliest ILR application: {fmtDate(UT.ilrApply)}</p>
     {/if}
   </section>
-  {:else}
+  {:else if !isEmpty}
   <button class="card uk-days uk-empty" on:click={() => activeTab.set('settings')}>
     <span class="uk-unit">Add the date you moved to the UK to count your days here</span>
     <span class="uk-link">Settings →</span>
@@ -227,6 +230,16 @@
   </div>
   {/if}
 
+  <!-- Empty device: point existing users to sync / backup restore in the full app -->
+  {#if isEmpty}
+  <div class="restore card" role="note">
+    <p class="setup-title">Already use Setu?</p>
+    <p class="setup-sub">Your data isn't on this device yet. Open the full app and sign in to sync, or restore a backup file. Then come back here and everything will show.</p>
+    <p class="restore-warn">Don't add anything here first, or it could mix with your synced data.</p>
+    <a href="/setu/legacy.html" class="btn btn-primary btn-sm" target="_self">Restore my data</a>
+  </div>
+  {/if}
+
   <!-- No-setup prompt -->
   {#if !$appState.profile?.salary}
   <div class="setup-prompt card">
@@ -235,7 +248,7 @@
       <p class="setup-title">Set up takes 3 minutes</p>
       <p class="setup-sub">Add your salary to see your real numbers.</p>
     </div>
-    <a href="/setu/" class="btn btn-primary btn-sm" target="_self">Set up</a>
+    <a href="/setu/legacy.html" class="btn btn-primary btn-sm" target="_self">Set up</a>
   </div>
   {/if}
 
@@ -443,6 +456,11 @@
     text-align: center; font-size: 12px; color: var(--faint);
     padding: 6px 0 2px; font-weight: 500;
   }
+
+  /* Restore prompt */
+  .restore { margin: 4px 12px 12px; padding: 16px 18px; border: 1.5px solid var(--indigo); }
+  .restore .setup-sub { margin-bottom: 8px; }
+  .restore-warn { font-size: 12.5px; color: var(--rani); font-weight: 500; margin-bottom: 12px; }
 
   /* Setup prompt */
   .setup-prompt {
