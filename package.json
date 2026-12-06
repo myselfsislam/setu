@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --config vite.config.ts",
-    "build": "vite build --config vite.config.ts",
+    "build": "vite build --config vite.config.ts && cp -r icons fonts manifest.webmanifest logo.png og.png sw.js news.json guides legacy.html dist/",
     "preview": "vite preview --config vite.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
