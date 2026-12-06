@@ -1,0 +1,34 @@
+{
+  "name": "setu",
+  "version": "1.0.0",
+  "description": "**🌐 Use Setu free: [myselfsislam.github.io/setu](https://myselfsislam.github.io/setu/)** · [Guides for Indians in the UK](https://myselfsislam.github.io/setu/guides/)",
+  "main": "sw.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "dev": "vite --config vite.config.ts",
+    "build": "vite build --config vite.config.ts",
+    "preview": "vite preview --config vite.config.ts",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/myselfsislam/setu.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/myselfsislam/setu/issues"
+  },
+  "homepage": "https://github.com/myselfsislam/setu#readme",
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1"
+  }
+}
