@@ -25,6 +25,8 @@ export interface Profile {
   rentDay?: number;    // day of month rent is due
   everyday?: number;   // monthly spending budget GBP
   moved?: string;      // ISO date moved to UK
+  rentFrom?: string;   // legacy: YYYY-MM rent starts (read by finance.ts)
+  startDate?: string;  // legacy: tracking start date (read by Spend.svelte)
 }
 
 export interface UKDebt {
@@ -45,6 +47,7 @@ export interface IndiaItem {
   src: 'uk' | 'in';
   every: 'month' | 'quarter' | 'year';
   from?: string;  // YYYY-MM
+  day?: number;   // legacy: due day (read by finance.ts)
 }
 
 export interface UKItem {
@@ -106,6 +109,7 @@ export interface AppState {
   lock?: boolean;
   lastBackup?: number;     // ms timestamp of last backup download
   remind?: boolean;
+  startDate?: string;      // legacy top-level tracking start (read by Spend.svelte)
 }
 
 // Legacy ILR trip shape: out = day left the UK, back = day returned (open if absent)
@@ -118,16 +122,116 @@ export interface Trip {
 
 // Recorded investment. value/paid are in INR when cty === 'in', GBP when 'uk'.
 // Live-priced holdings (src mf/etf/stk) have value refreshed by the legacy app.
+// ADR-002: every field added this cycle is OPTIONAL; setu-v1 stays at v:1 with no new top-level keys.
+export type Cty = 'in' | 'uk';
+export type AssetClass = 'in_stock' | 'in_mf' | 'us_stock' | 'in_other';
+/** [YYYY-MM-DD, amount in the holding's currency]. Same tuple shape the legacy app writes to `contrib`. */
+export type DatedAmount = [string, number];
+/** Legacy purchase record on live-linked holdings (src mf/etf/stk). Read-only for Svelte. */
+export interface LegacyTx { id?: string; d: string; amt: number; units?: number; px?: number; ap?: 1; xtra?: 1 }
+export interface UsdOrigin { value: number; paid: number; rate: number; at: string }
+
 export interface Holding {
   id: string;
   name: string;
-  cty: 'in' | 'uk';
-  type: string;
-  value: number;
-  paid: number;
-  hist?: [string, number][];
-  src?: string;
+  cty: Cty;
+  type: string;            // uk: isa | cashisa | pension | sipp | savings | pb | shares | other ; in: mf | epf | ppf | fd | shares | nps | gold | other
+  value: number;           // INR when cty==='in', GBP when 'uk'
+  paid: number;            // same currency as value
+  hist?: DatedAmount[];
+  src?: string;            // legacy live-linked: 'mf' | 'etf' | 'stk'. NEW: 'indmoney' (never live-linked by legacy)
   goal?: string;
+  // already written by legacy; typed now, semantics unchanged
+  isin?: string;
+  code?: string;
+  rate?: number | '';      // imported rows set 0 so legacy never compounds them
+  contrib?: DatedAmount[]; // ISA allowance counts these (both apps)
+  tx?: LegacyTx[];
+  // NEW this cycle (ADR-002)
+  provider?: string;
+  aer?: number;            // Cash ISA AER %, display only (never written to `rate`)
+  isaXfer?: DatedAmount[]; // ISA-to-ISA transfers in: in the return basis, NOT in the allowance
+  ac?: AssetClass;
+  xid?: string;            // `${ac}:${ISIN | 'S:'+SYMBOL | 'N:'+normalised name}`
+  asOf?: string;           // statement date YYYY-MM-DD
+  units?: number;
+  sym?: string;
+  usd?: UsdOrigin;
+}
+
+// ── FX (architecture §7.4) ──
+export type FxSource = 'live' | 'cache' | 'default';
+export interface FxMeta { rate: number; at: string | null; source: FxSource }
+export interface FxQuote {
+  gbpInr: number; gbpAt: string | null; gbpSource: FxSource;
+  usdInr: number | null; usdAt: string | null; usdSource: FxSource | null;
+}
+
+// ── INDmoney import (architecture §6.3, §7.3) ──
+export type ImportFormat = 'xlsx' | 'csv' | 'setu-csv' | 'json';
+export interface ImportRow {
+  provider: 'indmoney'; ac: AssetClass; name: string; isin?: string; sym?: string; units?: number;
+  ccy: 'INR' | 'USD'; value: number; invested?: number; asOf: string | null; line: number; sheet?: string;
+}
+export type SkipReason =
+  | 'no-identifier' | 'no-value' | 'zero-units' | 'bad-number' | 'total-row' | 'unknown-class' | 'usd-no-rate';
+export interface SkippedRow { line: number; reason: SkipReason; label: string }
+export interface ParseResult { format: ImportFormat; rows: ImportRow[]; skipped: SkippedRow[]; asOf: string | null; classes: AssetClass[] }
+export type ImportErrorCode =
+  | 'empty' | 'unsupported-type' | 'too-large' | 'too-many-rows' | 'too-many-cells' | 'zip-bomb'
+  | 'no-headers' | 'unreadable' | 'xlsx-unsupported-browser';
+export interface ImportError { code: ImportErrorCode; limit?: number }
+/** UX Q8: how an overlap was found. Set exactly when overlapWith is set. */
+export type OverlapBy = 'isin' | 'symbol' | 'resolved';
+export interface PlanItem { row: ImportRow; xid: string; valueInr: number; paidInr: number; existing?: Holding; overlapWith?: Holding; overlapBy?: OverlapBy }
+export interface ResolveOptions { signal?: AbortSignal; onProgress?: (done: number, total: number) => void }
+export interface ImportPlan {
+  asOf: string; covered: AssetClass[];
+  add: PlanItem[]; update: PlanItem[]; unchanged: PlanItem[]; remove: Holding[]; overlap: PlanItem[]; skipped: SkippedRow[];
+  totals: Record<AssetClass, number>; totalInr: number;
+  usd: { rate: number; at: string; source: FxSource } | null;
+}
+export interface ApplyOptions { includeOverlap: ReadonlySet<string>; today: string; newId: () => string }
+
+// ── ISA (architecture §7.1, ADR-005) ──
+export interface IsaRules { overall: number; cashCap: number | null; confirmed: boolean }
+export interface TaxYear { label: string; start: string; end: string }
+export interface IsaAllowance { year: TaxYear; rules: IsaRules; used: number; usedCash: number; usedSns: number; left: number; over: number }
+/** Produced only when paid > 0. isaReturn() returns null otherwise (ADR-005), so pct is always a number. */
+export interface IsaReturn { basis: number; gain: number; pct: number }
+/** ADR-005 rule 1. Default true = legacy ruleRecord parity. */
+export interface IsaWriteOpts { moveValue?: boolean }
+export type IsaType = 'isa' | 'cashisa';
+export type ContribKind = 'contrib' | 'isaXfer';
+/** ADR-005 rule 2. value = balance as typed; contrib and isaXfer are already INSIDE it. */
+export interface IsaCreateInput {
+  provider: string; type: IsaType; name?: string;
+  value: number;
+  totalPaidIn?: number | null;
+  aer?: number | null;
+  contrib: DatedAmount[];
+  isaXfer: DatedAmount[];
+}
+export type IsaInputErrorCode = 'value' | 'paid' | 'aer' | 'amount' | 'date' | 'index';
+/** Q11: scalar edits of an existing non-linked ISA. undefined = unchanged; totalPaidIn null = blank = paid 0; aer null = clear. */
+export interface IsaFieldsPatch { value?: number; totalPaidIn?: number | null; aer?: number | null; provider?: string; name?: string }
+export type IsaFieldError = 'value' | 'paid' | 'aer';
+
+// ── Store additions (architecture §6.4) ──
+/** UX Q2: returned by a destructive commit; undo() honours it only if revision is unchanged since. */
+export interface UndoToken { readonly rev: number; readonly holdings: readonly Holding[] | undefined }
+export type CommitResult = { ok: true; rev: number } | { ok: false; reason: 'quota' | 'unknown' };
+export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'quota' | 'unknown' };
+
+// ── Lazy sheets (ADR-006, Q12) ──
+export type DeployProbe = 'new' | 'same' | 'unknown';
+export type SheetKind = 'isa' | 'import';
+export type SheetLoadState = 'idle' | 'loading' | 'ready' | 'offline' | 'failed' | 'stale';
+
+export interface NetWorth {
+  fx: number; gbp: number; inr: number; inValInr: number; ukValGbp: number;
+  bySource: { indmoney: number; isa: number; other: number };
+  byCountry: { in: number; uk: number };
 }
 
 export interface SplitPlan {
