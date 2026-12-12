@@ -10,7 +10,12 @@
     "dev": "vite --config vite.config.ts",
     "build": "vite build --config vite.config.ts && cp -r icons fonts manifest.webmanifest logo.png og.png sw.js news.json guides legacy.html dist/",
     "preview": "vite preview --config vite.config.ts",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check:baseline": "node scripts/check-baseline.mjs",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:smoke": "node tests/smoke/golden-path.mjs",
+    "verify": "npm run check:baseline && npm run typecheck:test && npm run test:unit && npm run build && node scripts/verify-dist.mjs && npm run test:smoke"
   },
   "repository": {
     "type": "git",
@@ -26,9 +31,16 @@
   "homepage": "https://github.com/myselfsislam/setu#readme",
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/jsdom": "30.0.0",
+    "@types/node": "24.19.5",
+    "jsdom": "29.1.1",
+    "playwright-core": "1.66.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
     "vite": "^8.4.1"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

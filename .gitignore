@@ -6,3 +6,9 @@ __pycache__/
 fa_*.png
 tests/.tmp/
 dist/
+
+# foundry: per-machine cursors
+.foundry/state/
+
+# build reports (bundle budget)
+.cache/
