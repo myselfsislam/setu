@@ -1,69 +1,102 @@
-import { writable, derived, get } from 'svelte/store';
-import type { AppState, Tab } from './types';
+import { writable, derived } from 'svelte/store';
+import type { AppState, CommitResult, FxMeta, Tab, UndoResult, UndoToken } from './types';
+import { approxStorageBytes as approxBytes, createStateCore, syncEnabled as hasSync, type StorageLike } from './storeModel';
+import { DEFAULT_GBP_INR, FX_KEY, pickGbpInr, readCache } from './fx';
+import { fxSane } from './safety';
+import { log } from './log';
 
-const STORAGE_KEY = 'setu-v1';
-const FX_KEY = 'setu-fx';
+const fresh = (): AppState => ({ v: 1, profile: null, checks: {}, items: [] as AppState['items'], cats: null });
 
-function loadState(): AppState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const v = raw ? (JSON.parse(raw) as AppState) : null;
-    if (v && v.v === 1) return v;
-  } catch {}
-  return { v: 1, profile: null, checks: {}, items: [] as AppState['items'], cats: null };
+/** In-memory fallback when localStorage is unavailable (private mode, blocked storage). */
+function memoryStorage(): StorageLike {
+  const m = new Map<string, string>();
+  return {
+    getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: k => { m.delete(k); },
+    key: i => [...m.keys()][i] ?? null, get length() { return m.size; },
+  };
 }
+const ls: StorageLike = (() => { try { return localStorage; } catch { return memoryStorage(); } })();
+const core = createStateCore<AppState>(ls, fresh);
 
-function loadFx(): number {
-  try {
-    const raw = localStorage.getItem(FX_KEY);
-    if (raw) {
-      const { rate, at } = JSON.parse(raw) as { rate: number; at: string };
-      if (rate > 0 && at === new Date().toISOString().slice(0, 10)) return rate;
-    }
-  } catch {}
-  return 0;
-}
+/** In memory, never persisted. Bumped by every write (patch, update, tryUpdate, commitUndoable, undo) and every reload. */
+export const revision = writable<number>(core.revision);
+/** Q6: false -> "Setu isn't saving on this device" banner. */
+export const storageOk = writable<boolean>(core.probeStorage());
 
 // Core state store — wraps localStorage
 function createAppStore() {
-  const { subscribe, update, set } = writable<AppState>(loadState());
-
-  function persist(s: AppState) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
-  }
+  const { subscribe, set } = writable<AppState>(core.state);
+  const sync = () => { set(core.state); revision.set(core.revision); };
 
   return {
     subscribe,
-    // Mutable patch — mutates state in-place (use for simple field sets)
+    // Mutable patch — mutates state in-place (use for simple field sets). Storage errors swallowed (main behaviour).
     patch(fn: (s: AppState) => void) {
-      update(s => { fn(s); persist(s); return s; });
+      const s = core.state;
+      fn(s);
+      core.looseWrite(s);
+      sync();
     },
-    // Immutable update — returns new state (use in Spend/Sheet components)
+    // Immutable update — returns new state (use in Spend/Sheet components). Storage errors swallowed (main behaviour).
     update(fn: (s: AppState) => AppState) {
-      update(s => { const next = fn(s); persist(next); return next; });
+      core.looseWrite(fn(core.state));
+      sync();
     },
     reload() {
-      set(loadState());
+      core.reload();
+      sync();
+    },
+    /** New flows: memory changes only after storage accepted the write. */
+    tryUpdate(fn: (s: AppState) => AppState): CommitResult {
+      const r = core.tryUpdate(fn);
+      if (r.ok) sync(); else { storageOk.set(false); log('storage.write_failed', { reason: r.reason }, 'warn'); }
+      return r;
+    },
+    commitUndoable(fn: (s: AppState) => AppState): { ok: true; token: UndoToken } | { ok: false; reason: 'quota' | 'unknown' } {
+      const r = core.commitUndoable(fn);
+      if (r.ok) sync(); else { storageOk.set(false); log('storage.write_failed', { reason: r.reason }, 'warn'); }
+      return r;
+    },
+    undo(t: UndoToken): UndoResult {
+      const r = core.undo(t);
+      if (r.ok) sync();
+      return r;
     },
   };
 }
 
 export const appState = createAppStore();
+export const tryUpdate = appState.tryUpdate;
+export const commitUndoable = appState.commitUndoable;
+export const undo = appState.undo;
 
-// FX rate store — fetches live rate, falls back to profile cache
-export const fxRate = writable<number>(loadFx() || 129);
+/** Q10: legacy Supabase sync is on (detected by key enumeration; the value is never read). */
+export const syncEnabled = (): boolean => hasSync(ls);
+/** Q6: approximate bytes used; copy must say "about". */
+export const approxStorageBytes = (): number => approxBytes(ls);
+
+// FX: cache chain at start-up (today's cache -> last cache with its date -> 129 default), SEC-D5 band.
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const startFx = pickGbpInr(readCache(ls, FX_KEY), todayIso());
+export const fxMeta = writable<FxMeta>(startFx);
+export const fxRate = writable<number>(startFx.rate || DEFAULT_GBP_INR);
 
 export async function refreshFx(): Promise<void> {
   try {
     const r = await fetch('https://api.frankfurter.dev/v1/latest?base=GBP&symbols=INR');
     if (!r.ok) return;
-    const j = await r.json() as { rates: { INR: number } };
+    const j = await r.json() as { rates: { INR: number }; date?: string };
     const rate = j.rates.INR;
-    if (rate > 0) {
+    if (fxSane('gbpInr', rate)) {
+      const at = todayIso(), date = typeof j.date === 'string' ? j.date : at;
       fxRate.set(rate);
-      localStorage.setItem(FX_KEY, JSON.stringify({ rate, at: new Date().toISOString().slice(0, 10) }));
+      fxMeta.set({ rate, at: date, source: 'live' });
+      try { ls.setItem(FX_KEY, JSON.stringify({ rate, at, date })); } catch { /* quota */ }
+      log('fx.refresh', { ok: true });
     }
-  } catch {}
+  } catch {
+    log('fx.refresh', { ok: false });
+  }
 }
 
 // Active tab
