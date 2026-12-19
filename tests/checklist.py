@@ -24,7 +24,8 @@ NOW = '2026-12-15T10:00:00'
 BILLS = [{'id': 'a', 'name': 'Council tax', 'amt': 142, 'day': 5, 'every': 1}, {'id': 'b', 'name': 'Gym', 'amt': 50, 'day': 28, 'every': 1},
          {'id': 'c', 'name': 'Car insurance', 'amt': 600, 'day': 3, 'every': 12, 'from': '2026-03'}]
 DATA = {'v': 1, 'checks': {'bank': True}, 'cats': None,
-        'profile': {'name': 'Test', 'salary': 62000, 'rent': 1250, 'rentDay': 1, 'moved': '2024-09-02', 'ukItems': BILLS},
+        'profile': {'name': 'Test', 'salary': 62000, 'rent': 1250, 'rentDay': 1, 'moved': '2024-09-02', 'ukItems': BILLS,
+                    'pension': 0, 'indiaItems': [{'id': 'p', 'name': 'Parents', 'amt': 10000, 'day': 2, 'src': 'uk'}, {'id': 'q', 'name': 'Maid', 'amt': 5000, 'day': 2, 'src': 'in'}]},
         'items': [{'id': 'x', 'date': '2026-12-10', 'cat': 'groceries', 'amt': 40, 'note': 'Zzsecret shop', 'created': 1}],
         'holdings': [{'id': 'h', 'type': 'isa', 'cty': 'uk', 'name': 'Zzsecret ISA', 'value': 15000, 'paid': 12000}],
         # written by the old app; the new one doesn't show these, and must not lose them
@@ -73,14 +74,20 @@ def take_home_pay(a):
         tax = .2 * min(ti, 37700) + .4 * max(0, min(ti, 125140) - 37700) + .45 * max(0, ti - 125140)
         return (g - tax - .08 * max(0, min(g, 50270) - 12570) - .02 * max(0, g - 50270)) / 12
     for g, scot, want in [(g, False, month(g)) for g in (12000, 30000, 50000, 62000, 110000, 150000)] + [(50000, True, (50000 - 8982.05 - .08 * (50000 - 12570)) / 12)]:
-        pg = a.open({'v': 1, 'checks': {}, 'cats': None, 'items': [], 'profile': {'salary': g, 'scot': scot}})
+        pg = a.open({'v': 1, 'checks': {}, 'cats': None, 'items': [], 'profile': {'salary': g, 'scot': scot, 'pension': 0}})
         got = money(pg.locator('.balance-gbp').inner_text()); pg.context.close()
         assert abs(got - want) <= 1, f'£{g:,}{" in Scotland" if scot else ""}: expected £{want:,.0f} a month, got £{got:,.0f}'
+    same(_home(a, salary=50000, scot='false', pension=0), _home(a, salary=50000, scot=False, pension=0), 'the old app\'s "not in Scotland"')
+    same(_home(a, salary=50000, pension=''), _home(a, salary=50000, pension=5), 'pension left blank (5% is assumed)')
+
+def _home(a, **profile):
+    pg = a.open({'v': 1, 'checks': {}, 'cats': None, 'items': [], 'profile': profile}); v = money(pg.locator('.balance-gbp').inner_text()); pg.context.close(); return v
 
 def home_balance_matches_bills(a):
     pg = a.open(); hero = {m.locator('.metric-label').inner_text(): money(m.locator('.metric-val').inner_text()) for m in pg.locator('.metric').all()}
     a.tab(pg, 'Bills'); paid = money(pg.locator('.sum-val.paid').inner_text())
-    same(paid, 1392.0, 'Bills screen, paid so far (rent 1250 + council tax 142)')
+    # rate is 129 without a connection: Parents 10,000 rupees comes from UK pay, Maid 5,000 from an Indian account
+    assert abs(paid - (1392 + 15000 / 129)) < .02, f'Bills screen, paid so far: {paid}'; paid = round(paid - 5000 / 129)
     same(hero['Bills paid'], paid, 'Home "Bills paid" against the Bills screen')
     a.tab(pg, 'Home'); salary = round((62000 - 12232 - 3250.6) / 12)
     assert abs(money(pg.locator('.balance-gbp').inner_text()) - (salary - paid - 40)) <= 1, 'Home balance is not salary - paid bills - spending'
@@ -102,8 +109,11 @@ def nothing_leaves_the_device(a):
 def new_user_can_set_up(a):
     pg = a.open(data=None, w=390, h=844); pg.get_by_role('button', name='Set up').click()
     same(pg.locator('.app-bar h1').inner_text(), 'Settings', '"Set up" opens')
-    pg.locator('#main input[type=number]').first.fill('30000'); pg.locator('#main input[type=number]').first.blur(); a.tab(pg, 'Home')
-    assert abs(money(pg.locator('.balance-gbp').inner_text()) - 2093) <= 1, 'Home does not show take-home pay after entering a salary'
+    f = pg.locator('#main input[type=number]').first; f.focus(); f.blur(); a.tab(pg, 'Home')
+    assert pg.get_by_text('Already use Setu?').count(), 'leaving a field empty counts as having data'
+    a.tab(pg, 'Settings'); f.fill('30000'); f.blur(); hint = money(re.search(r'£[\d,]+', pg.locator('#main .hint').filter(has_text='take-home').inner_text())[0]); a.tab(pg, 'Home')
+    same(money(pg.locator('.balance-gbp').inner_text()), hint, 'monthly pay on Home against Settings'); assert 1900 < hint < 2093, f'take-home pay of 30,000 with 5% pension: {hint}'
+    pg.reload(); same(money(pg.locator('.balance-gbp').inner_text()), hint, 'monthly pay after reopening')
     same(pg.get_by_role('button', name='Set up').count(), 0, 'set-up prompts left'); same(a.errors, [], 'errors')
 
 def bills_by_month(a):
@@ -113,7 +123,7 @@ def bills_by_month(a):
     same(pg.get_by_text('Car insurance').count(), 0, 'a yearly bill shown in a month when it is not due')
 
 def opens_offline(a):
-    pg = a.open(); pg.wait_for_timeout(1500); pg.reload(); pg.wait_for_timeout(1000)
+    pg = a.open(); pg.wait_for_timeout(2500)                     # one visit only
     a.server.shutdown(); a.server.server_close()                # really gone, not just simulated
     try: pg.reload(timeout=5000)
     except Exception: raise AssertionError('the app does not open without a connection')

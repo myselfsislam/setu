@@ -40,8 +40,8 @@ export function takeHome(grossAnnual: number, pensionPct = 0, scot = false): { a
 
   let tax: number;
   if (scot) {
-    tax = 0;
-    const bands = [[2_306, 0.19], [13_991, 0.20], [31_092, 0.21], [62_430, 0.42], [Infinity, 0.47]] as [number, number][];
+    tax = 0;   // band widths, 2026/27: gov.uk/scottish-income-tax
+    const bands = [[3_967, 0.19], [12_989, 0.20], [14_136, 0.21], [31_338, 0.42], [62_710, 0.45], [Infinity, 0.48]] as [number, number][];
     let rem = ti;
     for (const [bw, rate] of bands) { const t = Math.min(rem, bw); tax += t * rate; rem -= t; if (rem <= 0) break; }
   } else {
@@ -61,20 +61,21 @@ export function takeHome(grossAnnual: number, pensionPct = 0, scot = false): { a
 // ── Bill commitments ──────────────────────────────────────────────────────────
 
 function penPct(p: Profile): number {
-  const v = p.pension;
-  if (!v) return 0;
-  const n = +v;
-  if (!isNaN(n)) return n;
-  return 0;
+  return p.pension == null || p.pension === '' ? 5 : +p.pension || 0;   // left blank: assume 5%, as Settings says
+}
+
+/** The old app saves this as the text 'true' or 'false' */
+export function isScot(p: Profile): boolean {
+  return String(p.scot) === 'true';
 }
 
 /** Monthly GBP equivalent for a bill at current FX rate */
-export function billGBP(amt: number, cur: 'gbp' | 'inr', every: string, fx: number): number {
-  const monthly = every === 'quarter' ? amt / 3 : every === 'year' ? amt / 12 : amt;
+export function billGBP(amt: number, cur: 'gbp' | 'inr', every: string | number, fx: number): number {
+  const monthly = amt / (every === 'quarter' ? 3 : every === 'year' ? 12 : +every || 1);
   return cur === 'inr' ? monthly / fx : monthly;
 }
 
-/** Total monthly GBP paid from UK money (bills + debts) */
+/** What bills from UK money cost in an average month: yearly and quarterly ones are spread out */
 export function totalUKBills(state: AppState, fx: number): number {
   const p = state.profile;
   if (!p) return 0;
@@ -84,7 +85,7 @@ export function totalUKBills(state: AppState, fx: number): number {
     total += billGBP(item.amt, 'gbp', item.every, fx);
   }
   for (const item of p.indiaItems ?? []) {
-    if (item.src === 'uk') total += billGBP(item.amt, 'inr', item.every, fx);
+    if (item.src !== 'in') total += billGBP(item.amt, 'inr', item.every, fx);
   }
   for (const debt of p.ukDebts ?? []) {
     total += +(debt.pay || 0);
@@ -103,7 +104,7 @@ export function bankParts(state: AppState, vm: string, fx: number): BankParts {
   // Salary
   const monthData = (state.months ?? {})[vm];
   const estimated = !monthData?.salary;
-  const th = takeHome(p.salary ?? 0, penPct(p), p.scot);
+  const th = takeHome(p.salary ?? 0, penPct(p), isScot(p));
   const sal = monthData?.salary ?? th.month;
   const carry = monthData?.carry ?? 0;
 
@@ -114,31 +115,14 @@ export function bankParts(state: AppState, vm: string, fx: number): BankParts {
   const inv = monthItems.filter(x => isInv(x.cat)).reduce((a, x) => a + (+(x.amt) || 0), 0);
   const adj = +((state.bankAdj ?? {})[vm] || 0);
 
-  // Bills — simplified: use total paid UK bills
-  const paid = totalUKBills(state, fx);
-  const paidList: BillLine[] = [];
-  const unpaidList: BillLine[] = [];
-
-  // Build bill lines for display
-  for (const item of p.ukItems ?? []) {
-    const line: BillLine = {
-      c: { name: item.name, key: 'uk:' + item.id, amt: item.amt, cur: 'gbp', every: item.every },
-      amt: billGBP(item.amt, 'gbp', item.every, fx),
-      paid: true,
-      applies: true,
-    };
-    paidList.push(line);
-  }
-  for (const debt of p.ukDebts ?? []) {
-    if (debt.pay) {
-      paidList.push({
-        c: { name: debt.name || debt.type, key: 'debt:' + debt.id, amt: debt.pay, cur: 'gbp', every: 'month' },
-        amt: debt.pay,
-        paid: true,
-        applies: true,
-      });
-    }
-  }
+  // Only what has left the bank: bills of this month that are paid, including India bills sent from UK pay
+  const ukMoney = billsFor(state, vm, fx).filter(b => b.grp === 'uk' || b.src !== 'in');
+  const line = (b: Commitment): BillLine => ({
+    c: { name: b.name, key: b.key, amt: b.amt, cur: b.cur, every: String(b.every) }, amt: b.amtGBP, paid: b.paid, applies: true,
+  });
+  const paidList = ukMoney.filter(b => b.paid).map(line);
+  const unpaidList = ukMoney.filter(b => !b.paid).map(line);
+  const paid = paidList.reduce((a, b) => a + b.amt, 0);
 
   const bank = sal + carry - paid - spent - inv + adj;
 
@@ -156,6 +140,7 @@ export interface Commitment {
   day: number;       // day of month due
   every: number;     // 1 = monthly, 3 = quarterly, 6 = biannual, 12 = annual
   grp: 'uk' | 'in';
+  src?: 'uk' | 'in'; // India bills: paid from UK pay, or from an Indian account
   from: string;
   paid: boolean;
   due: string;       // YYYY-MM-DD
@@ -219,7 +204,7 @@ export function billsFor(state: AppState, vm: string, fx: number): Commitment[] 
   const today = new Date().toISOString().slice(0, 10);
   const autoPaid = p.autoPaid !== false;
 
-  function resolve(key: string, c: { amt: number; cur: 'gbp'|'inr'; day: number; every: number; from: string; name: string; grp: 'uk'|'in' }): Commitment {
+  function resolve(key: string, c: { amt: number; cur: 'gbp'|'inr'; day: number; every: number; from: string; name: string; grp: 'uk'|'in'; src?: 'uk'|'in' }): Commitment {
     const due = dueInMonth(state, vm, c.day);
     const override = monthPay[key];
     const amtGBP = c.cur === 'inr' ? (override?.amt ?? c.amt) / fx : (override?.amt ?? c.amt);
@@ -228,7 +213,7 @@ export function billsFor(state: AppState, vm: string, fx: number): Commitment[] 
       : autoPaid && due <= today;
     return {
       key, name: c.name, amt: c.amt, amtGBP, cur: c.cur,
-      day: c.day, every: c.every, grp: c.grp, from: c.from,
+      day: c.day, every: c.every, grp: c.grp, src: c.src, from: c.from,
       paid, due, manual: !!override,
     };
   }
@@ -258,7 +243,7 @@ export function billsFor(state: AppState, vm: string, fx: number): Commitment[] 
   // India items
   for (const x of p.indiaItems ?? []) {
     if (!(+x.amt > 0)) continue;
-    const c = { amt: +x.amt, cur: 'inr' as const, day: +(x.day ?? 1), every: 1, from: x.from ?? '', name: x.name ?? (x.kind === 'invest' ? 'SIP / Investment' : 'India expense'), grp: 'in' as const };
+    const c = { amt: +x.amt, cur: 'inr' as const, day: +(x.day ?? 1), every: 1, from: x.from ?? '', name: x.name ?? (x.kind === 'invest' ? 'SIP / Investment' : 'India expense'), grp: 'in' as const, src: x.src };
     if (cApplies(c, vm)) out.push(resolve(x.kind === 'invest' ? 'inv:' + x.id : 'in:' + x.id, c));
   }
 
@@ -287,7 +272,7 @@ export function computeNudges(state: AppState, vm: string, fx: number): Nudge[] 
   const dismissed = new Set(state.dismissedNudges ?? []);
 
   // Emergency fund
-  const ukCosts = B.paid + B.spent;
+  const ukCosts = totalUKBills(state, fx) + B.spent;
   const efTarget = (p.efMonths ?? 4) * ukCosts;
   const savings = +(p.inBalance ?? 0) / fx;
   if (!dismissed.has('ef') && savings < efTarget * 0.8) {

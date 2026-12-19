@@ -1,7 +1,7 @@
 <script lang="ts">
   import { bottomSheet } from '$lib/actions/bottomSheet';
   import { appState, fxRate } from '$lib/store';
-  import { takeHome } from '$lib/finance';
+  import { takeHome, isScot } from '$lib/finance';
   import { gbp } from '$lib/format';
   import type { UKItem, AppState } from '$lib/types';
   import BackupCard from '../components/BackupCard.svelte';
@@ -30,7 +30,7 @@
     salary     = String(p.salary  ?? '');
     payday     = String(p.payday  ?? 25);
     pension    = String(p.pension ?? '');
-    scot       = p.scot           ?? false;
+    scot       = isScot(p);
     rent       = String(p.rent    ?? '');
     rentDay    = String(p.rentDay ?? 1);
     // Legacy migration: old profiles had p.bills (number) with no ukItems array.
@@ -50,19 +50,23 @@
     loaded = true;
   }
 
-  // Live take-home preview
+  // Live take-home preview. A cleared number field gives null, not ''
+  const noPension = (v: string | null) => v == null || v === '';
   $: salNum = parseFloat(salary)  || 0;
-  $: penNum = parseFloat(pension) || 5;
+  $: penNum = noPension(pension) ? 5 : parseFloat(pension) || 0;
   $: th = salNum > 0 ? takeHome(salNum, penNum, scot) : null;
 
   // ---- Persist ----
+  // First visit: there is no profile yet. Make one as soon as something is entered, not when an empty field is left.
+  const entered = () => [salary, pension, rent, everyday, indiaOther, name.trim(), moved].some(v => v != null && v !== '') || scot || ukItems.length > 0;
   let toast = '';
   function save() {
+    if (!$appState.profile && !entered()) return;
     appState.patch(s => {
-      if (!s.profile) return;
+      s.profile ??= {};
       s.profile.salary     = parseFloat(salary)     || 0;
       s.profile.payday     = parseInt(payday)        || 25;
-      s.profile.pension    = pension === '' ? '' : (parseFloat(pension) || 5);
+      s.profile.pension    = noPension(pension) ? '' : (parseFloat(pension) || 0);
       s.profile.scot       = scot;
       s.profile.rent       = parseFloat(rent)        || 0;
       s.profile.rentDay    = parseInt(rentDay)        || 1;
@@ -161,7 +165,7 @@
                placeholder="55 000" on:blur={save} />
       </div>
       {#if th}
-      <span class="hint">≈ {gbp(th.month)}/month take-home{pension !== '' ? '' : ' (est. 5% pension)'}</span>
+      <span class="hint">≈ {gbp(th.month)}/month take-home{!noPension(pension) ? '' : ' (est. 5% pension)'}</span>
       {/if}
     </div>
 
