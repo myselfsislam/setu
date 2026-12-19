@@ -32,8 +32,8 @@
   <div class="nudge-body">
     <p class="nudge-title">{nudge.title}</p>
     <p class="nudge-text">{nudge.body}</p>
-    <div class="nudge-actions">
-      <button class="nudge-cta" on:click={handleCTA}>{nudge.cta}</button>
+    <div class="nudge-actions" class:bare={!nudge.cta}>
+      {#if nudge.cta}<button class="nudge-cta" on:click={handleCTA}>{nudge.cta}</button>{/if}
       <button class="nudge-dismiss" on:click={() => dispatch('dismiss', nudge.id)} aria-label="Dismiss">
         <svg viewBox="0 0 24 24">
           <path d="M18 6L6 18M6 6l12 12" />
@@ -45,6 +45,7 @@
 
 <style>
   .nudge {
+    position: relative;
     display: flex;
     gap: 14px;
     background: var(--card);
@@ -79,6 +80,9 @@
   }
 
   .nudge-actions { display: flex; align-items: center; gap: 8px; }
+
+  .nudge-actions.bare { position: absolute; top: 8px; right: 8px; }   /* only the close button: top corner */
+  .nudge-title { padding-right: 28px; }
 
   .nudge-cta {
     font-size: 13px; font-weight: 700; color: var(--tone, var(--indigo));

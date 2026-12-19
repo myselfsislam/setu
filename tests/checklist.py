@@ -104,7 +104,7 @@ def fits_every_screen(a):
 
 def nothing_leaves_the_device(a):
     pg = a.open(); pg.wait_for_timeout(500)
-    for t in ['Spending', 'Bills', 'Wealth', 'Plan', 'Settings', 'Home']: a.tab(pg, t)
+    for t in ['Spending', 'Bills', 'Wealth', 'Settings', 'Home']: a.tab(pg, t)
     a.tab(pg, 'Spending'); pg.get_by_role('button', name='Add spending').click(); pg.get_by_label('Amount in pounds').fill('7.25')
     pg.get_by_role('dialog').get_by_role('button', name='Add', exact=True).click(); pg.wait_for_timeout(300)
     same({(m, u, b) for m, u, b in a.sent}, {('GET', 'https://api.frankfurter.dev/v1/latest?base=GBP&symbols=INR', '')}, 'requests that leave the device')

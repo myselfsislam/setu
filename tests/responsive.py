@@ -119,14 +119,13 @@ with sync_playwright() as p:
             ok(nav['x'] == 0 and nav['width'] < 260 and nav['height'] >= h - 1, f'{at}: menu is on the left, full height')
             for el in pg.locator('.nav-item').all():
                 r = el.bounding_box(); ok(r['y'] >= 0 and r['y'] + r['height'] <= h, f'{at}: menu item off screen')
-            for t in TABS + ['Plan']:
+            for t in TABS:
                 pg.get_by_role('tab', name=t).click(); pg.wait_for_timeout(120)
                 ok(pg.locator('.app-bar h1').inner_text() == t, f'{at} {t}: title')
                 over = pg.evaluate("[...document.querySelectorAll('#setu-app main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1}).map(e=>e.className||e.tagName).slice(0,3)")
                 ok(not over and pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{at} {t}: sideways overflow {over}')
                 cut = pg.evaluate("[...document.querySelectorAll('.sum-block,.metric,.amt,.hright,.bill-amt')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className).slice(0,3)")
                 ok(not cut, f'{at} {t}: numbers cut off {cut}')
-                if t == 'Plan': continue
                 box = pg.evaluate("""(()=>{const c=[...document.querySelectorAll('.hero,.card,.summary-bar,.recon-wrap,.bill-list,.day-group')].filter(e=>e.offsetParent).map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]});
                   let hit=0;for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){const a=c[i],b=c[j];if(a[0]<b[2]-1&&b[0]<a[2]-1&&a[1]<b[3]-1&&b[1]<a[3]-1)hit++}
                   return {l:Math.min(...c.map(x=>x[0])),r:Math.max(...c.map(x=>x[2])),top:Math.min(...c.map(x=>x[1])),hit}})()""")

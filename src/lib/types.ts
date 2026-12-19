@@ -307,4 +307,4 @@ export interface Nudge {
   action: string; // e.g. 'tab:spend', 'sheet:bills', 'dismiss'
 }
 
-export type Tab = 'home' | 'spend' | 'bills' | 'wealth' | 'plan' | 'settings';
+export type Tab = 'home' | 'spend' | 'bills' | 'wealth' | 'settings';

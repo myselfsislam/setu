@@ -130,7 +130,7 @@ try {
   await ctx2.route('https://api.frankfurter.dev/**', r => r.fulfill({ json: { rates: { INR: 120 }, date: '2026-12-12' } }));
   await ctx2.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   let block = true;
-  await ctx2.route('**/assets/IsaSheet-*.js', r => (block ? r.abort() : r.continue()));
+  await ctx2.route(/assets\/IsaSheet-[^/]*\.js/, r => (block ? r.abort() : r.continue()));
   const p2 = await ctx2.newPage();
   p2.on('pageerror', e => problems.push('pageerror (retry): ' + e.message));
   await p2.goto(BASE);

@@ -8,7 +8,6 @@
   import BillsView from './views/Bills.svelte';
   import SettingsView from './views/Settings.svelte';
   import WealthView from './views/Wealth.svelte';
-  import ComingSoon from './views/ComingSoon.svelte';
   import { RESTORED_FLAG } from '$lib/backup';
 
   let restoredMsg = false;
@@ -49,12 +48,6 @@
     });
   });
 
-  const COMING_SOON: Record<string, { title: string; description: string }> = {
-    plan: {
-      title: 'Your plan',
-      description: 'Goals, freedom number, and ILR tracker are being rebuilt. Use the current version while we migrate it.',
-    },
-  };
 </script>
 
 <div id="setu-app">
@@ -71,8 +64,6 @@
     <WealthView />
   {:else if $activeTab === 'settings'}
     <SettingsView />
-  {:else if $activeTab in COMING_SOON}
-    <ComingSoon {...COMING_SOON[$activeTab]} />
   {/if}
 
   {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}

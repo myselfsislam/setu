@@ -119,7 +119,7 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
 }
 
 /* ══════════ Added 2026-12 (desktop + wealth). ADR-003 / design-system §4, §8.1 ══════════
-   Rule: nothing below changes a box at <768 px. New classes (.skip, .only-wide, .btn-tonal, …) are unused by existing
+   Rule: nothing below changes a box at <768 px. New classes (.skip, .btn-tonal, …) are unused by existing
    markup; every rule for existing elements sits inside a min-width query. */
 
 /* Skip link (L-14): off-screen until focused. */
@@ -129,9 +129,6 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
   padding: 10px 14px; border-radius: var(--r-sm); box-shadow: var(--shadow-md);
 }
 .skip:focus, .skip:focus-visible { top: 8px; outline: 2px solid var(--focus); outline-offset: 2px; }
-
-/* Plan nav item: hidden on the 375 bottom bar, shown on the rail / side nav. */
-.only-wide { display: none !important; }
 
 /* New button variants for new UI (design-system §6.2). Existing .btn-ghost/.btn-soft stay untouched (debt D9). */
 .btn-tonal { background: var(--t-indigo); color: var(--accent-ink); }
@@ -146,7 +143,6 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
 .vh { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 @media (min-width: 768px) {
-  .only-wide { display: flex !important; }
   /* Spacer divs and bottom-anchored overlays use --nav-h; with the nav on the side it is 0 (design-system §4.1a, L-7). */
   #setu-app { --nav-h: 0px; }
 }

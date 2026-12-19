@@ -6,7 +6,7 @@ export function computeNudges(s: AppState, B: Balance, fx: number): Nudge[] {
   const p = s.profile, out: Nudge[] = [];
   if (!p) return out;
   const seen = s.dismissedNudges ?? [];
-  const add = (id: string, tone: Nudge['tone'], icon: string, title: string, body: string, cta = 'See plan', action = 'tab:plan') => {
+  const add = (id: string, tone: Nudge['tone'], icon: string, title: string, body: string, cta = '', action = '') => {
     if (!seen.includes(id)) out.push({ id, tone, icon, title, body, cta, action } as Nudge);
   };
 

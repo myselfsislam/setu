@@ -5,7 +5,7 @@
   import { today } from '$lib/clock';
   import { mLabel } from '$lib/format';
 
-  const TITLES: Record<string, string> = { home: 'Home', spend: 'Spending', bills: 'Bills', wealth: 'Wealth', plan: 'Plan', settings: 'Settings' };
+  const TITLES: Record<string, string> = { home: 'Home', spend: 'Spending', bills: 'Bills', wealth: 'Wealth', settings: 'Settings' };
   const MONTHLY = ['home', 'spend', 'bills'];
 
   let scrollY = 0;
