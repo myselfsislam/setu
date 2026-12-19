@@ -25,5 +25,10 @@ else {
   }
   console.log(`L-15 eager ${r.eager.raw}/${r.eager.cap} B (gzip ${r.eager.gz}) · lazy ${r.lazy.raw}/${r.lazy.cap} B (gzip ${r.lazy.gz})`);
 }
+// The store listing and the sitemap point to these pages, and they link to each other.
+for (const f of ['privacy.html', 'support.html']) {
+  if (!existsSync(`dist/${f}`)) { fail.push(`${f} is not in the build`); continue; }
+  for (const [, to] of readFileSync(`dist/${f}`, 'utf8').matchAll(/(?:href="|url\()(?!https?:|#)([^")]+)/g)) if (!existsSync(`dist/${to}`)) fail.push(`${f} links to ${to}, which is not in the build`);
+}
 if (fail.length) { console.error('verify-dist FAILED:\n  ' + fail.join('\n  ')); process.exit(1); }
 console.log('verify-dist OK: CSP first in <head>, no-referrer, charset at byte ' + cs + ', no inline script, lazy sheets split');
