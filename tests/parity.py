@@ -36,6 +36,7 @@ NAMED = {
     'bill paid with another amount': state(pay={'2026-12': {'uk:b': {'st': 'paid', 'amt': 55}}}),
     'salary early': state(months={'2026-12': {'salary': 3900, 'paidOn': '2026-11-28'}}, items=[{'id': 'e', 'date': '2026-11-29', 'cat': 'groceries', 'amt': 70, 'created': 2}]),
     'salary late': state(months={'2026-12': {'salary': 3900, 'paidOn': '2026-12-04'}}, items=[{'id': 'e', 'date': '2026-12-02', 'cat': 'groceries', 'amt': 70, 'created': 2}]),
+    'salary 15 days early across the clock change': state('2026-10-14T10:00:00', {'payday': 31, 'rentDay': 22}, months={'2026-10': {'salary': 0, 'paidOn': '2026-10-16'}}),
     'month without a salary': state(months={'2026-12': {'salary': 0, 'carry': 100}}),
     'UK bills as one total': state(profile={'ukItems': None, 'bills': 300}),
     'India as one total': state(profile={'indiaItems': None, 'indiaOther': 20000, 'sip': 10000}),

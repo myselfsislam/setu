@@ -26,10 +26,11 @@ function normStart(s: AppState, key: string): string {
   const y = +key.slice(0, 4), m = +key.slice(5, 7) - 1;
   return `${key}-${p2(Math.min(payDay(s), dim(y, m)))}`;
 }
-/** The day salary really arrived (entered in the legacy app), if within 15 days of the usual pay day. */
+/** The day salary really arrived (entered in the legacy app), if within 15 days of the usual pay day. Counted in
+ *  hours, not whole days, because the legacy app does: 15 days across the October clock change is just outside. */
 function paidOn(s: AppState, key: string): string | null {
   const po = (s.months?.[key] as MonthData | undefined)?.paidOn;
-  return po && /^\d{4}-\d{2}-\d{2}$/.test(po) && Math.abs(daysBetween(normStart(s, key), po)) <= 15 ? po : null;
+  return po && /^\d{4}-\d{2}-\d{2}$/.test(po) && Math.abs(+noon(po) - +noon(normStart(s, key))) <= 15 * 864e5 ? po : null;
 }
 export function monthKey(s: AppState, day: string): string {
   let key = day.slice(0, 7);
