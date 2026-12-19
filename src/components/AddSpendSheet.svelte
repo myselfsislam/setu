@@ -2,6 +2,7 @@
   import { createEventDispatcher, onMount } from 'svelte';
   import { appState, viewMonth } from '$lib/store';
   import { mKey } from '$lib/finance';
+  import { bottomSheet } from '$lib/actions/bottomSheet';
   import { cats, catColor, catIcon } from '$lib/categories';
   import type { SpendItem } from '$lib/types';
 
@@ -87,7 +88,7 @@
 </script>
 
 <!-- Backdrop -->
-<div class="sheet-backdrop" on:click={handleBackdrop} role="presentation">
+<div class="sheet-backdrop" use:bottomSheet={() => dispatch('close')} on:click={handleBackdrop} role="presentation">
   <div class="sheet" role="dialog" aria-modal="true"
        aria-label={editItem ? 'Edit spending item' : 'Add spending'}>
 

@@ -256,7 +256,7 @@
       <p class="setup-title">Set up takes 3 minutes</p>
       <p class="setup-sub">Add your salary to see your real numbers.</p>
     </div>
-    <a href="/setu/legacy.html" class="btn btn-primary btn-sm" target="_self">Set up</a>
+    <button class="btn btn-primary btn-sm" on:click={() => activeTab.set('settings')}>Set up</button>
   </div>
   {/if}
 

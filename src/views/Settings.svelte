@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bottomSheet } from '$lib/actions/bottomSheet';
   import { appState, fxRate } from '$lib/store';
   import { takeHome } from '$lib/finance';
   import { gbp } from '$lib/format';
@@ -376,7 +377,7 @@
 
 <!-- ======= BILL EDIT SHEET ======= -->
 {#if editingItem}
-<div class="backdrop" on:click|self={() => editingItem = null} role="presentation">
+<div class="backdrop" use:bottomSheet={() => editingItem = null} on:click|self={() => editingItem = null} role="presentation">
   <div class="sheet" role="dialog" aria-modal="true"
        aria-label={isNewItem ? 'Add a bill' : 'Edit ' + editName}>
     <div class="sheet-handle"></div>

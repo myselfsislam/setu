@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { activeTab, appState, fxRate, refreshFx } from '$lib/store';
+  import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
   import SpendView from './views/Spend.svelte';
@@ -11,6 +12,17 @@
   import { RESTORED_FLAG } from '$lib/backup';
 
   let restoredMsg = false;
+
+  // Each tab keeps its own scroll position, like a native app
+  const scrollPos: Record<string, number> = {};
+  let shownTab: string = $activeTab;
+  $: if ($activeTab !== shownTab) showTab($activeTab);
+  async function showTab(tab: string) {
+    scrollPos[shownTab] = window.scrollY;
+    shownTab = tab;
+    await tick();
+    window.scrollTo(0, scrollPos[tab] ?? 0);
+  }
 
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
@@ -38,6 +50,7 @@
 </script>
 
 <div id="setu-app">
+  <AppBar />
   {#if $activeTab === 'home'}
     <HomeView />
   {:else if $activeTab === 'spend'}
