@@ -15,7 +15,8 @@ const PORT = Number(process.env.SMOKE_PORT || 4317);
 const BASE = `http://localhost:${PORT}/setu/`;
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
 
-const server = spawn('npx', ['vite', 'preview', '--config', 'vite.config.ts', '--port', String(PORT), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
+// Started directly, not through npx: on Linux, stopping npx leaves the server running and this script never ends.
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--config', 'vite.config.ts', '--port', String(PORT), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';
 server.stdout.on('data', d => { serverLog += d; });
 server.stderr.on('data', d => { serverLog += d; });

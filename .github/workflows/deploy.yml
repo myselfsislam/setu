@@ -56,11 +56,13 @@ jobs:
           python -m playwright install --only-shell chromium
 
       - name: Smoke tests
+        timeout-minutes: 5
         run: |
           npm run test:smoke
           npm run test:smoke:daily
 
       - name: What must always work (checklist)
+        timeout-minutes: 10
         run: python tests/checklist.py
 
       - uses: actions/upload-pages-artifact@v3

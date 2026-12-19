@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import * as pw from 'playwright-core';
 
 const PORT = Number(process.env.SMOKE_PORT || 4318), BASE = `http://localhost:${PORT}/setu/`, SHOTS = process.env.SHOTS;
-const args = ['vite', 'preview', '--config', 'vite.config.ts', '--port', String(PORT), '--strictPort'];
+const args = ['node_modules/vite/bin/vite.js', 'preview', '--config', 'vite.config.ts', '--port', String(PORT), '--strictPort'];
 if (process.env.DIST) args.push('--outDir', process.env.DIST);
-const server = spawn('npx', args, { stdio: 'ignore' });
+// Started directly, not through npx: on Linux, stopping npx leaves the server running and this script never ends.
+const server = spawn(process.execPath, args, { stdio: 'ignore' });
 process.on('exit', () => server.kill('SIGTERM'));
 
 const seed = {
