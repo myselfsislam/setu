@@ -4,6 +4,7 @@
   import { today } from '$lib/clock';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
+  import SumRow from '../components/SumRow.svelte';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
   import type { SpendItem } from '$lib/types';
 
@@ -117,16 +118,7 @@
   <div class="col col-side">
   <!-- Summary card -->
   <div class="summary card">
-    <div class="sum-row">
-      {#each sums as [label, value, sub, cls], i}
-      {#if i}<div class="sum-divider"></div>{/if}
-      <div class="sum-block">
-        <div class="sum-label">{label}</div>
-        <div class="sum-val {cls}">{value}</div>
-        <div class="sum-sub">{sub}</div>
-      </div>
-      {/each}
-    </div>
+    <SumRow {sums} />
 
     <!-- Budget bar -->
     <div class="bbar" aria-label="Budget usage">
@@ -275,20 +267,20 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .sum-row {
+  .summary :global(.sum-row) {
     display: flex;
     gap: 0;
     margin-bottom: 14px;
   }
 
-  .sum-block { flex: 1; }
-  .sum-divider { width: 1px; background: var(--rule); margin: 0 14px; }
+  .summary :global(.sum-block) { flex: 1; }
+  .summary :global(.sum-divider) { width: 1px; background: var(--rule); margin: 0 14px; }
 
-  .sum-label { font-size: 11px; font-weight: 600; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
-  .sum-val   { font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1.1; }
-  .sum-val.over   { color: #EF4444; }
-  .sum-val.invest { color: var(--mint); }
-  .sum-sub   { font-size: 12px; color: var(--faint); margin-top: 2px; }
+  .summary :global(.sum-label) { font-size: 11px; font-weight: 600; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  .summary :global(.sum-val)   { font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+  .summary :global(.sum-val.over)   { color: #EF4444; }
+  .summary :global(.sum-val.invest) { color: var(--mint); }
+  .summary :global(.sum-sub)   { font-size: 12px; color: var(--faint); margin-top: 2px; }
 
   /* Budget bar */
   .bbar {

@@ -38,7 +38,9 @@ const dropCopy = (ls: Store) => { ls.removeItem(BEFORE_KEY); ls.removeItem(AT_KE
  * Replace this device's data with the backup, then reload so every view reads it. The data it replaces is kept for
  * 7 days so a mistaken restore can be undone. False if there's no room: nothing has changed then.
  */
-export function restore(next: AppState, ls: Store = localStorage): boolean {
+export function restore(next: AppState, store?: Store): boolean {
+  let ls: Store;
+  try { ls = store ?? localStorage; } catch { return false; }   // the browser blocks storage
   const cur = ls.getItem(STORAGE_KEY), old = cur && readState<AppState>(cur), at = Date.now();
   const had = [ls.getItem(BEFORE_KEY), ls.getItem(AT_KEY)];
   try {
@@ -67,8 +69,8 @@ export function tidyCopy(s: AppState, ls: Store, now = Date.now()): boolean {
 }
 
 /** Whether a restore can be undone. */
-export function canUndoRestore(ls: Store = localStorage): boolean {
-  try { return !!readState(ls.getItem(BEFORE_KEY) ?? ''); } catch { return false; }
+export function canUndoRestore(ls?: Store): boolean {
+  try { return !!readState((ls ?? localStorage).getItem(BEFORE_KEY) ?? ''); } catch { return false; }
 }
 export function undoRestore(ls: Store = localStorage): void {
   const raw = ls.getItem(BEFORE_KEY);
@@ -77,10 +79,13 @@ export function undoRestore(ls: Store = localStorage): void {
   try { ls.setItem(STORAGE_KEY, raw); } catch { ls.setItem(BEFORE_KEY, raw); }
 }
 
-/** For the Recovery screen: the stored text as it is, and a fresh start. */
-export const savedText = (): string => localStorage.getItem(STORAGE_KEY) ?? '';
-export function deleteAll(): void {
-  localStorage.removeItem(STORAGE_KEY); dropCopy(localStorage); location.reload();
+/** For the Recovery screen: the stored text as it is. */
+export const savedText = (): string => { try { return localStorage.getItem(STORAGE_KEY) ?? ''; } catch { return ''; } };
+/** Deletes every copy on this device and signs out of the old app's sync: its leftovers on an empty device could
+ *  otherwise empty the online copy. Does nothing if the data isn't the text the person was told about. */
+export function deleteAll(told: string): void {
+  if (savedText() === told) for (const k of Object.keys(localStorage)) if (/^setu-(v1|sync)/.test(k)) localStorage.removeItem(k);
+  location.reload();
 }
 
 /** Hand the user a file. Returns false if downloads aren't available. */

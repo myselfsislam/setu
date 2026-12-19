@@ -44,6 +44,7 @@
       }
     } catch {}
     // Reload state if another tab updates localStorage
+    window.addEventListener('pageshow', e => { if (e.persisted) appState.reload(); });
     window.addEventListener('storage', e => {
       if (e.key === 'setu-v1') appState.reload();
     });

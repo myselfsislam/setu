@@ -93,11 +93,12 @@
     return { ...d, ...s, pct: Array.isArray(s.pct) && s.pct.length === 6 ? s.pct.slice() : d.pct };
   }
   let P: SplitPlan = loadPlan();
-  let lastSaved = JSON.stringify(P);
+  let lastSaved = JSON.stringify(P), mine = $appState.split;
   // Persist whenever the plan changes (covers bind:value inputs too)
   $: {
+    if ($appState.split !== mine) { mine = $appState.split; P = loadPlan(); lastSaved = JSON.stringify(P); }   // changed elsewhere
     const js = JSON.stringify(P);
-    if (js !== lastSaved) { lastSaved = js; appState.patch(s => { s.split = JSON.parse(js); }); }
+    if (js !== lastSaved) { lastSaved = js; appState.patch(s => { mine = s.split = JSON.parse(js); }); }
   }
   function save() { P = P; }
 

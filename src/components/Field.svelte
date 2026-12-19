@@ -8,7 +8,7 @@
   const ordinal = (n: number) => n + (n % 10 > 3 || n % 10 < 1 || (n > 10 && n < 14) ? 'th' : ['st', 'nd', 'rd'][n % 10 - 1]);
 </script>
 
-<div class="field">
+<div class="field set">
   <span class="field-label" aria-hidden="true">{label}</span>
   {#if day}
   <select aria-label={label} bind:value on:change>

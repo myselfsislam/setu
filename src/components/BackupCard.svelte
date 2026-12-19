@@ -17,7 +17,7 @@
   $: deviceHasData = !recovering && hasData($appState);
 
   function doRestore() {
-    if (!pending || !restore(pending)) { pending = null; error = 'There isn’t enough space on this device to restore that. Nothing has changed.'; return; }
+    if (!pending || !restore(pending)) { pending = null; error = 'Couldn’t save that on this device: storage is full or blocked. Nothing has changed.'; return; }
     try { sessionStorage.setItem(RESTORED_FLAG, '1'); } catch {}
     location.reload();
   }
@@ -58,7 +58,7 @@
     <div class="confirm" role="alertdialog" aria-labelledby="bk-q">
       <p id="bk-q" class="q">Restore this backup?</p>
       <p class="hint">{describe(pending)}.
-        {#if deviceHasData}It will replace what’s on this device now (you can undo this for 7 days).{/if}</p>
+        {#if recovering}It will replace the data Setu couldn’t open.{:else if deviceHasData}It will replace what’s on this device now (you can undo this for 7 days).{/if}</p>
       <div class="acts">
         <button class="btn btn-primary btn-sm" on:click={doRestore}>Restore</button>
         <button class="btn btn-ghost btn-sm" on:click={() => pending = null}>Cancel</button>

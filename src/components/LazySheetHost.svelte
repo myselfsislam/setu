@@ -31,7 +31,7 @@
   onMount(load);
 
   const cancel = () => onClose();
-  const reload = () => location.reload();
+  $: stale = state === 'stale';
   const titleId = 'sheet-title-' + kind;
 </script>
 
@@ -50,23 +50,14 @@
       <div class="skel" aria-hidden="true"><span></span><span></span><span></span></div>
     {:else}
       <div class="fail" role="alert">
-        {#if state === 'stale'}
-          <p>Setu has been updated since you opened this page. Reload to get the new version. Your saved data isn't affected.</p>
-          {#if payload.file}<p class="sub">You'll need to choose the file again after reloading.</p>{/if}
-          <div class="acts">
-            <button class="btn btn-secondary btn-sm" type="button" on:click={cancel}>Close</button>
-            <button class="btn btn-primary btn-sm" type="button" data-testid="lazy-reload" on:click={reload}>Reload to update</button>
-          </div>
-        {:else}
-          <p>This part of Setu couldn't load. Check your connection, then try again.</p>
-          <p class="sub">Your saved data isn't affected.</p>
-          <div class="acts">
-            <button class="btn btn-secondary btn-sm" type="button" on:click={cancel}>Close</button>
-            <button class="btn btn-primary btn-sm" type="button" data-testid="lazy-retry" aria-busy={busy} on:click={load}>
-              {busy ? 'Trying again…' : 'Try again'}
-            </button>
-          </div>
-        {/if}
+        <p>{stale ? "Setu has been updated since you opened this page. Reload to get the new version. Your saved data isn't affected."
+          : "This part of Setu couldn't load. Check your connection, then try again."}</p>
+        {#if !stale || payload.file}<p class="sub">{stale ? "You'll need to choose the file again after reloading." : "Your saved data isn't affected."}</p>{/if}
+        <div class="acts">
+          <button class="btn btn-secondary btn-sm" type="button" on:click={cancel}>Close</button>
+          <button class="btn btn-primary btn-sm" type="button" data-testid={stale ? 'lazy-reload' : 'lazy-retry'} aria-busy={busy}
+                  on:click={() => (stale ? location.reload() : load())}>{stale ? 'Reload to update' : busy ? 'Trying again…' : 'Try again'}</button>
+        </div>
       </div>
     {/if}
   </div>

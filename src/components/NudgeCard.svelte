@@ -10,21 +10,17 @@
     shield:  'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
     card:    'M2 7h20v14H2zM2 11h20M6 15h4',
     home:    'M3 12l9-9 9 9M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9',
-    chart:   'M4 19h16M6 15l4-4 3 3 6-7',
-    rupee:   'M6 3h12M6 8h12M9 3v18M9 8c5 0 7 2.5 7 5s-2 5-7 5',
-    clock:   'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
   };
 
   function handleCTA() {
-    const [type, val] = nudge.action.split(':');
-    if (type === 'tab' && val) activeTab.set(val as Tab);
+    activeTab.set(nudge.action.slice(4) as Tab);   // 'tab:settings'
   }
 </script>
 
 <article class="nudge tone-{nudge.tone}" role="status">
   <div class="nudge-icon" aria-hidden="true">
     <svg viewBox="0 0 24 24">
-      <path d={ICONS[nudge.icon] ?? ICONS.chart} />
+      <path d={ICONS[nudge.icon]} />
     </svg>
   </div>
 

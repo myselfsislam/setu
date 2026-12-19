@@ -3,6 +3,7 @@
   import { billsFor, commitments, monthKey, needsMonth, skippedFor, togglePaid, type Bill } from '$lib/daily';
   import { today } from '$lib/clock';
   import { gbp2, inrCompact, shortDate } from '$lib/format';
+  import SumRow from '../components/SumRow.svelte';
   import RemindersCard from '../components/RemindersCard.svelte';
 
   $: vm = $viewMonth ?? monthKey($appState, $today);
@@ -22,10 +23,10 @@
   $: paidGBP    = bills.filter(b => b.paid).reduce((s, b) => s + b.amtGBP, 0);
   $: unpaid = bills.filter(b => !b.paid).length;
   $: sums = [
-    ['Total', totalGBP, '', inrCompact(totalGBP * $fxRate)],
-    ['Paid', paidGBP, 'paid', inrCompact(paidGBP * $fxRate)],
-    ['Pending', totalGBP - paidGBP, 'pending', `${unpaid} bill${unpaid === 1 ? '' : 's'}`],
-  ] as [string, number, string, string][];
+    ['Total', gbp2(totalGBP), inrCompact(totalGBP * $fxRate), ''],
+    ['Paid', gbp2(paidGBP), inrCompact(paidGBP * $fxRate), 'paid'],
+    ['Pending', gbp2(totalGBP - paidGBP), `${unpaid} bill${unpaid === 1 ? '' : 's'}`, 'pending'],
+  ];
   $: allPaid    = bills.length > 0 && !unpaid;
 
   function countAgain(key: string) {
@@ -61,16 +62,7 @@
         All bills paid
       </div>
     {:else}
-      <div class="sum-row">
-        {#each sums as [label, v, c, sub], i}
-        {#if i}<div class="sum-divider"></div>{/if}
-        <div class="sum-block">
-          <div class="sum-label">{label}</div>
-          <div class="sum-val {c}">{gbp2(v)}</div>
-          <div class="sum-sub">{sub}</div>
-        </div>
-        {/each}
-      </div>
+      <SumRow {sums} />
     {/if}
   </div>
 
@@ -176,14 +168,14 @@
   }
   .all-paid svg { width: 24px; height: 24px; stroke: var(--mint); }
 
-  .sum-row { display: flex; }
-  .sum-block { flex: 1; }
-  .sum-divider { width: 1px; background: var(--rule); margin: 0 clamp(8px, 2.5vw, 14px); }
-  .sum-label { font-size: 11px; font-weight: 600; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
-  .sum-val   { font-size: clamp(13px, 4.1vw, 20px); font-weight: 800; color: var(--ink); line-height: 1.1; }
-  .sum-val.paid    { color: var(--mint); }
-  .sum-val.pending { color: var(--marigold); }
-  .sum-sub   { font-size: 12px; color: var(--faint); margin-top: 2px; }
+  .summary-bar :global(.sum-row) { display: flex; }
+  .summary-bar :global(.sum-block) { flex: 1; }
+  .summary-bar :global(.sum-divider) { width: 1px; background: var(--rule); margin: 0 clamp(8px, 2.5vw, 14px); }
+  .summary-bar :global(.sum-label) { font-size: 11px; font-weight: 600; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  .summary-bar :global(.sum-val)   { font-size: clamp(13px, 4.1vw, 20px); font-weight: 800; color: var(--ink); line-height: 1.1; }
+  .summary-bar :global(.sum-val.paid)    { color: var(--mint); }
+  .summary-bar :global(.sum-val.pending) { color: var(--marigold); }
+  .summary-bar :global(.sum-sub)   { font-size: 12px; color: var(--faint); margin-top: 2px; }
 
   .no-month { margin: 0 12px 12px; padding: 12px 16px; border-radius: var(--r-md); background: var(--t-marigold); color: var(--ink); font-size: 13px; }
 

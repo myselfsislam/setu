@@ -103,10 +103,36 @@ def pay_day_is_kept(a):
         pg = a.open({**DATA, 'recur': [], 'profile': prof}); shows = lambda: (pg.locator('.month-pill span').inner_text(), pg.locator('.balance-gbp').inner_text()); was = shows()
         a.tab(pg, 'Settings'); same(pg.get_by_label('Pay day').input_value(), str(day or 1), 'pay day shown in Settings')
         f = pg.get_by_label('Your name'); f.fill('Another'); f.blur(); a.tab(pg, 'Home')
-        same(shows(), was, f'month and balance after changing only the name (pay day {day})'); same(a.state(pg)['profile']['payday'], day or 1, 'saved pay day'); pg.context.close()
+        same(shows(), was, f'month and balance after changing only the name (pay day {day})'); same(a.state(pg)['profile'].get('payday'), day, 'saved pay day'); pg.context.close()
+
+def newer_data_is_kept(a):
+    """A screen left open never puts its old values back over what another tab or the old app saved since."""
+    newer = {**DATA, 'recur': [], 'profile': {**DATA['profile'], 'salary': 70000, 'payday': 22, 'ukItems': BILLS + [{'id': 'z', 'name': 'New bill', 'amt': 9, 'day': 1, 'every': 1}]}, 'split': {'amt': 777, 'cur': 'inr'}}
+    put = lambda pg, o: pg.evaluate("t=>localStorage.setItem('setu-v1',t)", json.dumps(o))   # same page, so it gets no storage event: the worst case
+    def check(pg, what, **prof):
+        s = a.state(pg); same({k: s['profile'].get(k) for k in newer['profile']}, {**newer['profile'], **prof}, what); same(s['split'].get('amt'), 777, what + ', Wealth plan')
+    pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); put(pg, newer)
+    f = pg.get_by_label('Your name'); f.fill('Another'); f.blur(); check(pg, 'after changing the name', name='Another')
+    same(pg.get_by_label('Annual salary').input_value(), '70000', 'salary shown after saving'); pg.context.close()
+    pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); put(pg, newer); pg.get_by_role('button', name='Gym').click(); pg.get_by_role('dialog').get_by_label('Amount').fill('60')
+    pg.get_by_role('button', name='Save', exact=True).click()
+    same([(b['id'], b['amt']) for b in a.state(pg)['profile']['ukItems']], [('a', 142), ('b', 60), ('c', 600), ('z', 9)], 'bills after changing one'); same(a.state(pg)['profile']['salary'], 70000, 'salary after changing a bill'); pg.context.close()
+    # the real journey: Settings, the old app, Back
+    pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); pg.get_by_role('link', name='Open full settings').click(); pg.wait_for_url('**/legacy.html'); put(pg, newer); pg.go_back(); pg.wait_for_timeout(300)
+    a.tab(pg, 'Settings'); f = pg.get_by_label('Your name'); f.fill('Another'); f.blur(); check(pg, 'after coming back from the old app', name='Another')
+    a.tab(pg, 'Wealth'); same(pg.get_by_label('Total this month').input_value(), '777', 'Wealth plan shown'); pg.context.close()
+    # two tabs: the open one follows, but never wipes what is being typed
+    pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); pg.get_by_label('Your name').fill('Typing'); p2 = pg.context.new_page(); p2.goto(a.url); put(p2, newer); pg.wait_for_timeout(200)
+    same(pg.get_by_label('Your name').input_value(), 'Typing', 'half-typed name'); pg.get_by_label('Your name').blur(); check(pg, 'after the other tab saved', name='Typing'); pg.context.close()
+
+def works_without_storage(a):
+    c = a.b.new_context(); c.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}})"); c.route(lambda u: not u.startswith(a.url), lambda r: r.abort())
+    pg = c.new_page(); pg.goto(a.url)
+    for t in ['Spending', 'Bills', 'Wealth', 'Settings', 'Home']: a.tab(pg, t); assert pg.locator('#main').count() and pg.locator('#main').inner_text().strip(), f'{t} is blank when the browser blocks storage'
+    assert not pg.get_by_text('couldn’t open your saved data').count(), 'recovery screen shown when the browser blocks storage'; c.close()
 
 def saved_data_is_never_lost(a):
-    pay_day_is_kept(a)
+    pay_day_is_kept(a); newer_data_is_kept(a); works_without_storage(a)
     good = json.dumps(DATA); key = "localStorage.getItem('setu-v1')"
     def raw(text, copy=None):                                   # opens the app on exactly this stored text
         pg = a.open(data=None); pg.evaluate("([t,c])=>{localStorage.setItem('setu-v1',t);if(c)localStorage.setItem('setu-v1-before-restore',c)}", [text, copy]); pg.reload(); pg.wait_for_timeout(300); return pg
@@ -117,6 +143,10 @@ def saved_data_is_never_lost(a):
     pg.locator('#backup input[type=file]').set_input_files({'name': 'b.json', 'mimeType': 'application/json', 'buffer': good.encode()})
     pg.get_by_role('button', name='Restore', exact=True).click(); pg.get_by_text('Backup restored').wait_for(); same(a.state(pg)['holdings'], DATA['holdings'], 'restored from the recovery screen'); pg.context.close()
     pg = raw(good[:-25], good); pg.get_by_role('button', name='Undo restore').click(); pg.get_by_role('button', name='Yes, go back').click(); pg.locator('.balance-gbp').wait_for(); pg.context.close()
+    # starting again leaves nothing behind, and never deletes data that was repaired meanwhile
+    pg = raw('{"cut', good); pg.evaluate("['setu-sync','setu-sync-base','setu-v1-before-sync'].forEach(k=>localStorage.setItem(k,'{}'))"); pg.get_by_role('button', name='Start again').click(); pg.get_by_role('button', name='Delete and start again').click(); pg.get_by_role('button', name='Set up').wait_for()
+    same(pg.evaluate("Object.keys(localStorage).filter(k=>/^setu-(v1|sync)/.test(k))"), [], 'left after starting again'); pg.context.close()
+    pg = raw('{"cut'); pg.get_by_role('button', name='Start again').click(); pg.evaluate("t=>localStorage.setItem('setu-v1',t)", json.dumps({**DATA, 'recur': []})); pg.get_by_role('button', name='Delete and start again').click(); pg.locator('.balance-gbp').wait_for(); same(a.state(pg)['holdings'], DATA['holdings'], 'data repaired in another tab'); pg.context.close()
     # a damaged backup is refused; a wrong one can be undone; "Start over" in the old app leaves nothing behind
     pg = a.open({**DATA, 'recur': []}); before = a.state(pg); a.tab(pg, 'Settings'); pg.get_by_text('Copy or paste as text').click()
     def paste(o): pg.get_by_label('Paste backup text').fill(json.dumps(o)); pg.get_by_role('button', name='Restore from text').click()
