@@ -1,0 +1,140 @@
+"""What must always work in Setu: one check per line of .foundry/checklist.md, run on the production build.
+Prereq: npm run build. Usage: python tests/checklist.py [--write CHECKLIST_FILE] [line ...]
+Prints PASS or FAIL per line. --write also fills in the Result column of the checklist.
+Exit code 1 if any of the lines run fails. All data here is made up."""
+import concurrent.futures as cf, functools, http.server, json, os, re, subprocess, sys, threading
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__)); DIST = os.path.join(os.path.dirname(HERE), 'dist')
+if not os.path.exists(DIST + '/index.html'): sys.exit('Run "npm run build" first')
+args = sys.argv[1:]
+out_file = args.pop(args.index('--write') + 1) if '--write' in args else None
+only = [int(a) for a in args if a.isdigit()]
+
+class H(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path): return super().translate_path(path.replace('/setu/', '/', 1))
+    def log_message(self, *a): pass
+
+def serve():
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=DIST))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s, f'http://127.0.0.1:{s.server_port}/setu/'
+
+NOW = '2026-12-15T10:00:00'
+BILLS = [{'id': 'a', 'name': 'Council tax', 'amt': 142, 'day': 5, 'every': 1}, {'id': 'b', 'name': 'Gym', 'amt': 50, 'day': 28, 'every': 1},
+         {'id': 'c', 'name': 'Car insurance', 'amt': 600, 'day': 3, 'every': 12, 'from': '2026-03'}]
+DATA = {'v': 1, 'checks': {'bank': True}, 'cats': None,
+        'profile': {'name': 'Test', 'salary': 62000, 'rent': 1250, 'rentDay': 1, 'moved': '2024-09-02', 'ukItems': BILLS},
+        'items': [{'id': 'x', 'date': '2026-12-10', 'cat': 'groceries', 'amt': 40, 'note': 'Zzsecret shop', 'created': 1}],
+        'holdings': [{'id': 'h', 'type': 'isa', 'cty': 'uk', 'name': 'Zzsecret ISA', 'value': 15000, 'paid': 12000}],
+        # written by the old app; the new one doesn't show these, and must not lose them
+        'recur': [{'id': 'r', 'amt': 9}], 'credits': [{'id': 'k', 'amt': 20}], 'startDate': '2025-01-01', 'ilr': {'from': '2024-09-02', 'trips': []}}
+
+class App:
+    def __init__(self, pw, url):
+        self.pw, self.url, self.b = pw, url, pw.chromium.launch()
+    def open(self, data=DATA, w=1280, h=900, fresh=False, **kw):
+        c = self.b.new_context(viewport={'width': w, 'height': h}, accept_downloads=True, **kw); self.sent = []; self.errors = []
+        if data is not None: c.add_init_script(f"if(!localStorage.getItem('setu-v1'))localStorage.setItem('setu-v1',{json.dumps(json.dumps(data))})")
+        c.on('request', lambda r: None if r.url.startswith((self.url, 'blob:', 'data:')) else self.sent.append((r.method, r.url, r.post_data or '')))
+        c.route(lambda u: not u.startswith(self.url), lambda r: r.abort())
+        pg = c.new_page(); pg.clock.set_fixed_time(NOW); pg.on('pageerror', lambda e: self.errors.append(str(e))); pg.goto(self.url)
+        return pg
+    def tab(self, pg, name): pg.get_by_role('tab', name=name).click(); pg.wait_for_timeout(200)
+    def state(self, pg): return json.loads(pg.evaluate("localStorage.getItem('setu-v1')"))
+
+def same(a, b, what): assert a == b, f'{what}: expected {b!r}, got {a!r}'
+def money(t): return float(re.sub(r'[^\d.-]', '', t.replace('−', '-')))
+
+def data_is_kept(a):
+    pg = a.open(); a.tab(pg, 'Spending'); pg.get_by_role('button', name='Add spending').click()
+    pg.get_by_label('Amount in pounds').fill('7.25'); pg.get_by_role('dialog').get_by_role('button', name='Add', exact=True).click(); pg.wait_for_timeout(200)
+    pg.reload(); s = a.state(pg)
+    same([i['amt'] for i in s['items'] if i['id'] != 'x'], [7.25], 'new entry after reopening')
+    a.tab(pg, 'Spending'); assert pg.get_by_text('£7.25').count(), 'the new entry is not shown after reopening'
+    for k in DATA:
+        if k != 'items': same(s.get(k), DATA[k], f'"{k}" after saving something else')
+
+def backup_restores_everything(a):
+    pg = a.open(); a.tab(pg, 'Settings')
+    with pg.expect_download() as d: pg.get_by_role('button', name='Download backup file').click()
+    f = d.value.path(); pg2 = a.open(data=None); a.tab(pg2, 'Settings')
+    pg2.locator('#backup input[type=file]').set_input_files({'name': 'setu-backup.json', 'mimeType': 'application/json', 'buffer': open(f, 'rb').read()})
+    pg2.get_by_role('button', name='Restore', exact=True).click(); pg2.get_by_text('Backup restored').wait_for()
+    s = a.state(pg2); s.pop('lastBackup', None); same(s, DATA, 'data on the new device')
+    a.tab(pg2, 'Settings'); pg2.get_by_text('Copy or paste as text').click()
+    pg2.get_by_label('Paste backup text').fill('{"not":"a backup"}'); pg2.get_by_role('button', name='Restore from text').click()
+    assert pg2.get_by_role('alert').count(), 'a wrong file gives no message'
+    s = a.state(pg2); s.pop('lastBackup', None); same(s, DATA, 'data after a wrong file')
+
+def take_home_pay(a):
+    def month(g):                                              # England, 2026/27, no pension: GOV.UK bands, worked out separately from the app
+        ti = max(0, g - (12570 if g <= 100000 else max(0, 12570 - (g - 100000) / 2)))
+        tax = .2 * min(ti, 37700) + .4 * max(0, min(ti, 125140) - 37700) + .45 * max(0, ti - 125140)
+        return (g - tax - .08 * max(0, min(g, 50270) - 12570) - .02 * max(0, g - 50270)) / 12
+    for g, scot, want in [(g, False, month(g)) for g in (12000, 30000, 50000, 62000, 110000, 150000)] + [(50000, True, (50000 - 8982.05 - .08 * (50000 - 12570)) / 12)]:
+        pg = a.open({'v': 1, 'checks': {}, 'cats': None, 'items': [], 'profile': {'salary': g, 'scot': scot}})
+        got = money(pg.locator('.balance-gbp').inner_text()); pg.context.close()
+        assert abs(got - want) <= 1, f'£{g:,}{" in Scotland" if scot else ""}: expected £{want:,.0f} a month, got £{got:,.0f}'
+
+def home_balance_matches_bills(a):
+    pg = a.open(); hero = {m.locator('.metric-label').inner_text(): money(m.locator('.metric-val').inner_text()) for m in pg.locator('.metric').all()}
+    a.tab(pg, 'Bills'); paid = money(pg.locator('.sum-val.paid').inner_text())
+    same(paid, 1392.0, 'Bills screen, paid so far (rent 1250 + council tax 142)')
+    same(hero['Bills paid'], paid, 'Home "Bills paid" against the Bills screen')
+    a.tab(pg, 'Home'); salary = round((62000 - 12232 - 3250.6) / 12)
+    assert abs(money(pg.locator('.balance-gbp').inner_text()) - (salary - paid - 40)) <= 1, 'Home balance is not salary - paid bills - spending'
+
+def fits_every_screen(a):
+    sizes = [['320', '360', '393', '430'], ['768', '834', '844', '1024'], ['1280', '1440'], ['1920', '2560']]
+    with cf.ThreadPoolExecutor(2) as ex:                       # two at a time, so a small laptop isn't overloaded
+        for r in ex.map(lambda s: subprocess.run([sys.executable, HERE + '/responsive.py', *s], capture_output=True, text=True), sizes):
+            assert r.returncode == 0, (r.stdout + r.stderr).strip()[:600]
+
+def nothing_leaves_the_device(a):
+    pg = a.open(); pg.wait_for_timeout(500)
+    for t in ['Spending', 'Bills', 'Wealth', 'Plan', 'Settings', 'Home']: a.tab(pg, t)
+    a.tab(pg, 'Spending'); pg.get_by_role('button', name='Add spending').click(); pg.get_by_label('Amount in pounds').fill('7.25')
+    pg.get_by_role('dialog').get_by_role('button', name='Add', exact=True).click(); pg.wait_for_timeout(300)
+    same({(m, u, b) for m, u, b in a.sent}, {('GET', 'https://api.frankfurter.dev/v1/latest?base=GBP&symbols=INR', '')}, 'requests that leave the device')
+    same(pg.context.cookies(), [], 'cookies')
+
+def new_user_can_set_up(a):
+    pg = a.open(data=None, w=390, h=844); pg.get_by_role('button', name='Set up').click()
+    same(pg.locator('.app-bar h1').inner_text(), 'Settings', '"Set up" opens')
+    pg.locator('#main input[type=number]').first.fill('30000'); pg.locator('#main input[type=number]').first.blur(); a.tab(pg, 'Home')
+    assert abs(money(pg.locator('.balance-gbp').inner_text()) - 2093) <= 1, 'Home does not show take-home pay after entering a salary'
+    same(pg.get_by_role('button', name='Set up').count(), 0, 'set-up prompts left'); same(a.errors, [], 'errors')
+
+def bills_by_month(a):
+    pg = a.open(); a.tab(pg, 'Bills'); pg.get_by_role('button', name='Mark as paid: Gym').click(); pg.wait_for_timeout(100)
+    same(money(pg.locator('.sum-val.paid').inner_text()) if pg.locator('.sum-val.paid').count() else 'all paid', 'all paid', 'after paying the last bill')
+    pg.reload(); a.tab(pg, 'Bills'); assert pg.get_by_role('button', name='Mark as unpaid: Gym').count(), 'the bill is unpaid again after reopening'
+    same(pg.get_by_text('Car insurance').count(), 0, 'a yearly bill shown in a month when it is not due')
+
+def opens_offline(a):
+    pg = a.open(); pg.wait_for_timeout(1500); pg.reload(); pg.wait_for_timeout(1000)
+    a.server.shutdown(); a.server.server_close()                # really gone, not just simulated
+    try: pg.reload(timeout=5000)
+    except Exception: raise AssertionError('the app does not open without a connection')
+    assert pg.locator('.balance-gbp').count(), 'the app does not open without a connection'
+
+LINES = {1: data_is_kept, 2: backup_restores_everything, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline}
+def run(n):
+    srv, url = serve()
+    try:
+        with sync_playwright() as pw:
+            a = App(pw, url); a.server = srv
+            try: LINES[n](a); return n, ''
+            finally: a.b.close()
+    except Exception as e: return n, (str(e).strip() or repr(e))[:600]
+
+with cf.ThreadPoolExecutor(3) as ex: results = dict(ex.map(run, only or LINES))
+for n, why in sorted(results.items()): print(f'{"FAIL" if why else "PASS"}  {n}  {LINES[n].__name__}{": " + why if why else ""}')
+if out_file:
+    t = open(out_file).read()
+    for n, why in results.items():
+        t, hits = re.subn(rf'(?m)^(\| {n} \|.*\| )[^|]*\|$', rf'\g<1>{"FAIL" if why else "PASS"} |', t)
+        if hits != 1: print(f'CAUTION: no single line {n} in {out_file}')
+    open(out_file, 'w').write(t)
+print(f'checklist: {sum(not w for w in results.values())} of {len(results)} lines pass'); sys.exit(1 if any(results.values()) else 0)
