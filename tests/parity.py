@@ -96,10 +96,14 @@ def compare(cases):
                 got = {'balance': money(n.locator('.balance-gbp').inner_text()), 'bills paid': hero['Bills paid'], 'spent': hero['Spent'], 'money in': money(n.locator('.hero-sub').inner_text())}; n.get_by_role('tab', name='Spending').click(); n.wait_for_timeout(60)
                 got['Spending tab'] = money(n.locator('.sum-val').first.inner_text())
                 if worth:
-                    n.get_by_role('tab', name='Wealth').click(); n.wait_for_timeout(350); mine = {h['id']: h for h in json.loads(n.evaluate("localStorage.getItem('setu-v1')"))['holdings']}
-                    for h in worth:
-                        for k in ('value', 'paid'):
-                            if abs(mine[h['id']][k] - h[k]) > .01 * max(1, abs(h[k]) / 1e5): raise AssertionError(f"investment {h}: {k} new {mine[h['id']][k]}, old {h[k]}")
+                    n.get_by_role('tab', name='Wealth').click()
+                    def wrong():   # what differs from the old app, if anything
+                        mine = {h['id']: h for h in json.loads(n.evaluate("localStorage.getItem('setu-v1')"))['holdings']}
+                        return next((f"investment {h}: {k} new {mine[h['id']][k]}, old {h[k]}" for h in worth for k in ('value', 'paid') if abs(mine[h['id']][k] - h[k]) > .01 * max(1, abs(h[k]) / 1e5)), None)
+                    for _ in range(50):   # the values are worked out after the page opens; a slow machine gets up to 5 seconds
+                        if not (off := wrong()): break
+                        n.wait_for_timeout(100)
+                    if off: raise AssertionError(off)
                 n.context.close()
                 diff = {k: f'new {got[k]:.0f}, old {v:.2f}' for k, v in {'balance': old['bank'], 'bills paid': old['paid'], 'spent': old['spent'], 'money in': old['moneyIn'], 'Spending tab': old['spent']}.items() if abs(got[k] - v) > .51}
             except Exception as e: diff = {'error': str(e)[:200]}
