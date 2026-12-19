@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to start the publish job
 
 concurrency:
   group: news
@@ -23,7 +24,10 @@ jobs:
           python-version: "3.12"
       - name: Fetch headlines
         run: python scripts/fetch_news.py
-      - name: Save news.json
+      # GitHub starts no publish for a push made by a job, so start the normal one: it tests first, then publishes.
+      - name: Save news.json and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "setu-news-bot"
           git config user.email "setu-news-bot@users.noreply.github.com"
@@ -32,7 +36,10 @@ jobs:
           git commit -m "Update news"
           # main may have moved since the checkout: put this commit on top of it and try again
           for i in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              gh workflow run deploy.yml --ref main
+              exit 0
+            fi
             git rebase --abort 2>/dev/null || true
             sleep 5
           done
