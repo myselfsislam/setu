@@ -96,6 +96,37 @@ def home_balance_matches_bills(a):
     a.tab(pg, 'Home'); salary = round((62000 - 12232 - 3250.6) / 12)
     assert abs(money(pg.locator('.balance-gbp').inner_text()) - (salary - paid - 40)) <= 1, 'Home balance is not salary - paid bills - spending'
 
+def pay_day_is_kept(a):
+    """Editing something else never moves the month; every day the old app allows is kept."""
+    for day in (None, 1, 22, 25, 29, 31):
+        prof = {k: v for k, v in {**DATA['profile'], 'payday': day}.items() if v is not None}
+        pg = a.open({**DATA, 'recur': [], 'profile': prof}); shows = lambda: (pg.locator('.month-pill span').inner_text(), pg.locator('.balance-gbp').inner_text()); was = shows()
+        a.tab(pg, 'Settings'); same(pg.get_by_label('Pay day').input_value(), str(day or 1), 'pay day shown in Settings')
+        f = pg.get_by_label('Your name'); f.fill('Another'); f.blur(); a.tab(pg, 'Home')
+        same(shows(), was, f'month and balance after changing only the name (pay day {day})'); same(a.state(pg)['profile']['payday'], day or 1, 'saved pay day'); pg.context.close()
+
+def saved_data_is_never_lost(a):
+    pay_day_is_kept(a)
+    good = json.dumps(DATA); key = "localStorage.getItem('setu-v1')"
+    def raw(text, copy=None):                                   # opens the app on exactly this stored text
+        pg = a.open(data=None); pg.evaluate("([t,c])=>{localStorage.setItem('setu-v1',t);if(c)localStorage.setItem('setu-v1-before-restore',c)}", [text, copy]); pg.reload(); pg.wait_for_timeout(300); return pg
+    for bad in (good[:-25], good.replace('"v": 1', '"v": 2', 1), 'not json', json.dumps({**DATA, 'items': [None]})):
+        pg = raw(bad); pg.get_by_text('couldn’t open your saved data').wait_for(); same(pg.evaluate(key), bad, 'unreadable data after opening')
+        with pg.expect_download() as d: pg.get_by_role('button', name='Download a copy').click()
+        same(open(d.value.path(), encoding='utf-8').read(), bad, 'the downloaded copy')
+    pg.locator('#backup input[type=file]').set_input_files({'name': 'b.json', 'mimeType': 'application/json', 'buffer': good.encode()})
+    pg.get_by_role('button', name='Restore', exact=True).click(); pg.get_by_text('Backup restored').wait_for(); same(a.state(pg)['holdings'], DATA['holdings'], 'restored from the recovery screen'); pg.context.close()
+    pg = raw(good[:-25], good); pg.get_by_role('button', name='Undo restore').click(); pg.get_by_role('button', name='Yes, go back').click(); pg.locator('.balance-gbp').wait_for(); pg.context.close()
+    # a damaged backup is refused; a wrong one can be undone; "Start over" in the old app leaves nothing behind
+    pg = a.open({**DATA, 'recur': []}); before = a.state(pg); a.tab(pg, 'Settings'); pg.get_by_text('Copy or paste as text').click()
+    def paste(o): pg.get_by_label('Paste backup text').fill(json.dumps(o)); pg.get_by_role('button', name='Restore from text').click()
+    for x in ({'items': [None]}, {'items': [{'id': '1', 'amt': 1}]}, {'cats': {'a': 1}}, {'profile': {'ukItems': [None]}}): paste({**DATA, **x}); assert pg.get_by_role('alert').count(), f'damaged backup accepted: {x}'
+    same(a.state(pg), before, 'data after damaged backups'); other = {'v': 1, 'profile': {'name': 'Wrong', 'salary': 1}}
+    def restore_other(): paste(other); pg.get_by_role('button', name='Restore', exact=True).click(); pg.get_by_text('Backup restored').wait_for(); same(a.state(pg)['profile']['name'], 'Wrong', 'restored'); a.tab(pg, 'Settings')
+    restore_other(); pg.get_by_role('button', name='Undo restore').click(); pg.get_by_role('button', name='Yes, go back').click(); pg.locator('.balance-gbp').wait_for(); same(a.state(pg), before, 'data after Undo restore')
+    pg.context.close(); pg = raw(good); a.tab(pg, 'Settings'); pg.get_by_text('Copy or paste as text').click(); restore_other()
+    pg.evaluate("localStorage.removeItem('setu-v1')"); pg.reload(); pg.wait_for_timeout(200); same(pg.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('setu-v1'))"), [], 'left after Start over')
+
 def fits_every_screen(a):
     sizes = [['320', '360', '393', '430'], ['768', '834', '844', '1024'], ['1280', '1440'], ['1920', '2560']]
     with cf.ThreadPoolExecutor(2) as ex:                       # two at a time, so a small laptop isn't overloaded
@@ -133,7 +164,7 @@ def opens_offline(a):
     except Exception: raise AssertionError('the app does not open without a connection')
     assert pg.locator('.balance-gbp').count(), 'the app does not open without a connection'
 
-LINES = {1: data_is_kept, 2: backup_restores_everything, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline}
+LINES = {1: data_is_kept, 2: backup_restores_everything, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline, 10: saved_data_is_never_lost}
 def run(n):
     srv, url = serve()
     try:

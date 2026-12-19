@@ -5,12 +5,11 @@
   import { today } from '$lib/clock';
   import { gbp, gbp2, inrCompact, shortDate } from '$lib/format';
   import { netWorth } from '$lib/wealth/networth';
-  import { cats, catColor, catIcon, isInv } from '$lib/categories';
+  import { cats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
 
   export let card: 'spend' | 'bills' | 'wealth';
 
-  $: recent = card !== 'spend' ? [] : $appState.items.filter(x => !isInv(x))
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created ?? 0) - (a.created ?? 0))).slice(0, 6);
+  $: recent = card !== 'spend' ? [] : newestFirst($appState.items.filter(x => !isInv(x))).slice(0, 6);
   $: labels = cats($appState);
   const label = (k: string, all: typeof labels) => all.find(c => c.k === k)?.label ?? 'Spending';
 

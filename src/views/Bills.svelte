@@ -146,7 +146,7 @@
   </div>
 
   <!-- Spacer for bottom nav -->
-  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space"></div>
 </main>
 
 <style>

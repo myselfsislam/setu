@@ -8,7 +8,7 @@
   const TITLES: Record<string, string> = { home: 'Home', spend: 'Spending', bills: 'Bills', wealth: 'Wealth', settings: 'Settings' };
   const MONTHLY = ['home', 'spend', 'bills'];
 
-  let scrollY = 0;
+  let scrollY = window.scrollY;
   $: current = monthKey($appState, $today);
   $: vm = $viewMonth ?? current;
 
@@ -18,7 +18,7 @@
   }
 </script>
 
-<svelte:window bind:scrollY />
+<svelte:window on:scroll={() => (scrollY = window.scrollY)} />
 
 <header class="app-bar" class:scrolled={scrollY > 4}>
   <h1>{TITLES[$activeTab] ?? 'Setu'}</h1>

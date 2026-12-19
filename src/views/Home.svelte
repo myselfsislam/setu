@@ -4,6 +4,7 @@
   import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
   import { computeNudges } from '$lib/nudges';
   import { cats } from '$lib/categories';
+  import { hasData } from '$lib/backup';
   import { today } from '$lib/clock';
   import { activeTab } from '$lib/store';
   import { gbp, gbp2, inrCompact, shortDate } from '$lib/format';
@@ -57,7 +58,7 @@
   $: isCurrentMonth = vm === monthKey($appState, $today);
 
   // Nothing saved on this device at all (fresh browser, new phone, or home-screen app with its own storage)
-  $: isEmpty = !$appState.profile && !($appState.items?.length) && !($appState.holdings?.length);
+  $: isEmpty = !hasData($appState);
 
   function openRestore() {
     activeTab.set('settings');
@@ -77,11 +78,12 @@
 
   // Percentage bar segments
   $: total = Math.max(B.moneyIn, 1);
-  $: billsPct  = Math.min(100, (B.paid  / total) * 100);
-  $: spentPct  = Math.min(100, (B.spent / total) * 100);
-  $: invPct    = Math.min(100, (B.inv   / total) * 100);
-  $: duePct    = Math.min(Math.max(0, 100 - billsPct - spentPct - invPct), (B.toPay / total) * 100);
-  $: leftPct   = Math.max(0, 100 - billsPct - spentPct - invPct - duePct);
+  $: segs = (() => {
+    const pct = (v: number) => Math.min(100, (v / total) * 100);
+    const bills = pct(B.paid), spent = pct(B.spent), inv = pct(B.inv), room = Math.max(0, 100 - bills - spent - inv), due = Math.min(room, pct(B.toPay));
+    return [['bills', bills, 'Bills ' + gbp(B.paid)], ['spent', spent, 'Spending ' + gbp(B.spent)], ['invest', inv, 'Invested ' + gbp(B.inv)],
+      ['due', due, 'Still to pay ' + gbp(B.toPay)], ['left', Math.max(0, room - due), 'Remaining']] as [string, number, string][];
+  })();
 </script>
 
 <main class="home" id="main" tabindex="-1">
@@ -121,11 +123,7 @@
 
     <!-- Progress bar -->
     <div class="progress" role="progressbar" aria-label="Month breakdown">
-      <div class="progress-seg bills"  style="width:{billsPct}%"  title="Bills {gbp(B.paid)}"></div>
-      <div class="progress-seg spent"  style="width:{spentPct}%"  title="Spending {gbp(B.spent)}"></div>
-      <div class="progress-seg invest" style="width:{invPct}%"    title="Invested {gbp(B.inv)}"></div>
-      <div class="progress-seg due"    style="width:{duePct}%"    title="Still to pay {gbp(B.toPay)}"></div>
-      <div class="progress-seg left"   style="width:{leftPct}%"   title="Remaining"></div>
+      {#each segs as [c, width, title]}<div class="progress-seg {c}" style="width:{width}%" {title}></div>{/each}
     </div>
 
     <!-- Metric row -->
@@ -219,7 +217,7 @@
   <!-- Nudge card — one at a time, dismissible -->
   {#if activeNudge}
   <div class="nudge-wrap">
-    <NudgeCard nudge={activeNudge} on:dismiss={e => dismissNudge(e.detail)} />
+    <NudgeCard nudge={activeNudge} onDismiss={dismissNudge} />
     {#if nudges.length > 1}
     <p class="nudge-more">{nudges.length - 1} more insight{nudges.length > 2 ? 's' : ''}</p>
     {/if}
@@ -254,7 +252,7 @@
   </div>
 
   <!-- Spacer for bottom nav -->
-  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 16px)"></div>
+  <div class="nav-space"></div>
 </main>
 
 <style>

@@ -122,6 +122,7 @@ export interface AppState {
   ap?: AutopilotRec[];     // autopilot records
   transfers?: Transfer[];
   lock?: boolean;
+  restoredAt?: number;     // ms timestamp of the last restore, while its undo copy is kept
   lastBackup?: number;     // ms timestamp of last backup download
   remind?: boolean;
 }

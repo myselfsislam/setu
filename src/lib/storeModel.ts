@@ -10,7 +10,7 @@ export interface StorageLike {
   key(i: number): string | null;
   readonly length: number;
 }
-export interface StateLike { v: 1; holdings?: Holding[] }
+export interface StateLike { v: 1; holdings?: Holding[]; items?: unknown; profile?: unknown }
 
 export const STORAGE_KEY = 'setu-v1';
 const SYNC_KEY = 'setu-sync';
@@ -18,44 +18,63 @@ const SYNC_KEY = 'setu-sync';
 const isQuota = (e: unknown) => e instanceof Error
   && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || (e as { code?: number }).code === 22);
 
+/** Saved text as a state, or null if this version can't use it. */
+export function readState<S extends StateLike>(raw: string): S | null {
+  try {
+    const s = JSON.parse(raw) as S | null;
+    return s && s.v === 1 && Array.isArray(s.items ?? []) && typeof (s.profile ?? {}) === 'object' ? s : null;
+  } catch { return null; }
+}
+
 export function createStateCore<S extends StateLike>(ls: StorageLike, fresh: () => S) {
+  let seen: string | null = null;  // the stored text this tab last read or wrote
+  let broken = false;              // there is stored text we can't read: never write over it
+  const stored = () => { try { return ls.getItem(STORAGE_KEY); } catch { return seen; } };
   const load = (): S => {
-    try {
-      const raw = ls.getItem(STORAGE_KEY);
-      const v = raw ? (JSON.parse(raw) as S) : null;
-      if (v && v.v === 1) return v;
-    } catch { /* corrupt -> fresh */ }
-    return fresh();
+    seen = stored();
+    const s = seen && seen !== 'null' ? readState<S>(seen) : fresh();
+    broken = !s;
+    return s ?? fresh();
   };
   let state = load(), rev = 0;
-  const strict = (next: S): CommitResult => {
-    try { ls.setItem(STORAGE_KEY, JSON.stringify(next)); }
+  const write = (next: S) => { const t = JSON.stringify(next); ls.setItem(STORAGE_KEY, t); seen = t; };
+  /** Picks up what another tab saved, so a change is never applied to old data and saved over it. */
+  const refresh = () => { if (stored() !== seen) { state = load(); rev++; } };
+  const strict = (fn: (s: S) => S): CommitResult => {
+    if (broken) return { ok: false, reason: 'unknown' };
+    const next = fn(state);
+    try { write(next); }
     catch (e) { return { ok: false, reason: isQuota(e) ? 'quota' : 'unknown' }; }
     state = next;
     return { ok: true, rev: ++rev };
   };
   return {
     get state(): S { return state; },
+    get broken(): boolean { return broken; },
+    refresh,
     /** In memory, never persisted. Bumped by EVERY write and every reload. */
     get revision(): number { return rev; },
     /** main's persist(): swallow storage errors, memory moves regardless. Existing flows only. */
     looseWrite(next: S): void {
-      try { ls.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* main behaviour */ }
+      if (broken) return;
+      try { write(next); } catch { /* main behaviour */ }
       state = next;
       rev++;
     },
-    tryUpdate: (fn: (s: S) => S): CommitResult => strict(fn(state)),
+    tryUpdate(fn: (s: S) => S): CommitResult { refresh(); return strict(fn); },
     /** Import, ISA delete and Remove INDmoney: Undo token = pre-commit holdings (by reference) + revision after commit. */
     commitUndoable(fn: (s: S) => S): { ok: true; token: UndoToken } | { ok: false; reason: 'quota' | 'unknown' } {
-      const before = state.holdings, r = strict(fn(state));
+      refresh();
+      const before = state.holdings, r = strict(fn);
       return r.ok ? { ok: true, token: { rev: r.rev, holdings: before } } : r;
     },
     /** Restores the token's holdings only if nothing else wrote or reloaded since. Other keys untouched. */
     undo(t: UndoToken): UndoResult {
+      refresh();
       if (rev !== t.rev) return { ok: false, reason: 'changed' };
       const next = { ...state };
       if (t.holdings === undefined) delete next.holdings; else next.holdings = t.holdings as Holding[];
-      const r = strict(next);
+      const r = strict(() => next);
       return r.ok ? { ok: true } : r;
     },
     /** storage event from another tab (REG-11). */

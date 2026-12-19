@@ -3,9 +3,10 @@
   import { appState, fxRate } from '$lib/store';
   import { takeHome, isScot, indiaItemsOf, setIndiaTotal } from '$lib/finance';
   import { gbp, mLabel } from '$lib/format';
-  import { dueIn, monthKey, shiftKey } from '$lib/daily';
+  import { dueIn, monthKey, payDay, shiftKey } from '$lib/daily';
   import { today } from '$lib/clock';
   import type { UKItem, AppState } from '$lib/types';
+  import Field from '../components/Field.svelte';
   import SecHeader from '../components/SecHeader.svelte';
   import BackupCard from '../components/BackupCard.svelte';
   import { hasData } from '$lib/backup';
@@ -17,7 +18,7 @@
 
   // Local state mirrors — flushed on blur/change
   let salary    = '';
-  let payday    = '25';
+  let payday    = '1';   // as everywhere else when none is saved
   let pension   = '';
   let scot      = false;
   let rent      = '';
@@ -31,7 +32,7 @@
   let loaded = false;
   $: if ($appState.profile && !loaded) {
     salary     = String(p.salary  ?? '');
-    payday     = String(p.payday  ?? 25);
+    payday     = String(payDay($appState));
     pension    = String(p.pension ?? '');
     scot       = isScot(p);
     rent       = String(p.rent    ?? '');
@@ -68,7 +69,7 @@
     appState.patch(s => {
       s.profile ??= {};
       s.profile.salary     = parseFloat(salary)     || 0;
-      s.profile.payday     = parseInt(payday)        || 25;
+      s.profile.payday     = parseInt(payday)        || 1;
       s.profile.pension    = noPension(pension) ? '' : (parseFloat(pension) || 0);
       s.profile.scot       = scot;
       s.profile.rent       = parseFloat(rent)        || 0;
@@ -160,9 +161,6 @@
     editingItem = null;
     save();
   }
-
-  const dayOptions = Array.from({ length: 28 }, (_, i) => i + 1);
-  function ordinal(n: number) { return n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`; }
 </script>
 
 <main class="settings" id="main" tabindex="-1">
@@ -176,37 +174,16 @@
   <section class="card settings-section">
     <SecHeader title="Pay" d="M5.5 6h13A2.5 2.5 0 0 1 21 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 15.5v-7A2.5 2.5 0 0 1 5.5 6zM3 10h18" />
 
-    <div class="field">
-      <span class="field-label">Annual salary (before tax)</span>
-      <div class="adorn">
-        <span class="adorn-sym">£</span>
-        <input bind:value={salary} type="number" inputmode="decimal" step="any"
-               placeholder="55 000" on:blur={save} />
-      </div>
+    <Field label="Annual salary (before tax)" bind:value={salary} placeholder="55 000" on:blur={save}>
       {#if th}
       <span class="hint">≈ {gbp(th.month)}/month take-home{!noPension(pension) ? '' : ' (est. 5% pension)'}</span>
       {/if}
-    </div>
+    </Field>
 
     <div class="row2">
-      <div class="field">
-        <span class="field-label">Pay day</span>
-        <select bind:value={payday} on:change={save}>
-          {#each dayOptions as d}
-          <option value={String(d)}>{ordinal(d)} of the month</option>
-          {/each}
-          <option value="last">Last working day</option>
-        </select>
-      </div>
+      <Field label="Pay day" day=" of the month" bind:value={payday} on:change={save} />
 
-      <div class="field">
-        <span class="field-label">Pension</span>
-        <div class="adorn suf">
-          <input bind:value={pension} type="number" inputmode="decimal" step="any"
-                 placeholder="5" on:blur={save} />
-          <span class="adorn-sym">%</span>
-        </div>
-      </div>
+      <Field label="Pension" sym="%" placeholder="5" bind:value={pension} on:blur={save} />
     </div>
 
     <div class="toggle-row">
@@ -225,23 +202,9 @@
     <SecHeader title="Housing" d="M4 11l8-6 8 6v8H4zM10 19v-5h4v5" />
 
     <div class="row2">
-      <div class="field">
-        <span class="field-label">Monthly rent</span>
-        <div class="adorn">
-          <span class="adorn-sym">£</span>
-          <input bind:value={rent} type="number" inputmode="decimal" step="any"
-                 placeholder="0" on:blur={save} />
-        </div>
-      </div>
+      <Field label="Monthly rent" bind:value={rent} on:blur={save} />
 
-      <div class="field">
-        <span class="field-label">Due on day</span>
-        <select bind:value={rentDay} on:change={save}>
-          {#each dayOptions as d}
-          <option value={String(d)}>{ordinal(d)}</option>
-          {/each}
-        </select>
-      </div>
+      <Field label="Due on day" day=" " bind:value={rentDay} on:change={save} />
     </div>
   </section>
 
@@ -280,33 +243,21 @@
   <section class="card settings-section">
     <SecHeader title="Spending budget" d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0" />
 
-    <div class="field">
-      <span class="field-label">Monthly spending budget</span>
-      <div class="adorn">
-        <span class="adorn-sym">£</span>
-        <input bind:value={everyday} type="number" inputmode="decimal" step="any"
-               placeholder="600" on:blur={save} />
-      </div>
+    <Field label="Monthly spending budget" placeholder="600" bind:value={everyday} on:blur={save}>
       <span class="hint">Food, travel, eating out, shopping — split across categories automatically.</span>
-    </div>
+    </Field>
   </section>
 
   <!-- ======= INDIA ======= -->
   <section class="card settings-section">
     <SecHeader title="India" d="M7 5h10M7 9h10M9 5c4 0 6 1.5 6 4s-2 4-6 4l6 6" />
 
-    <div class="field">
-      <span class="field-label">Monthly payments in India</span>
-      <div class="adorn">
-        <span class="adorn-sym">₹</span>
-        <input bind:value={indiaOther} type="number" inputmode="decimal" step="any"
-               placeholder="0" on:blur={save} />
-      </div>
+    <Field label="Monthly payments in India" sym="₹" bind:value={indiaOther} on:blur={save}>
       {#if parseFloat(indiaOther) > 0}
       <span class="hint">≈ {gbp(parseFloat(indiaOther) / $fxRate)}/month at today's rate</span>
       {/if}
       <span class="hint">Money sent home, insurance, phone bills — not loans or SIPs.</span>
-    </div>
+    </Field>
   </section>
 
   <!-- ======= PROFILE ======= -->
@@ -316,13 +267,13 @@
     <div class="row2">
       <div class="field">
         <span class="field-label">Your name</span>
-        <input bind:value={name} type="text" placeholder="Optional"
+        <input aria-label="Your name" bind:value={name} type="text" placeholder="Optional"
                maxlength="40" on:blur={save} />
       </div>
 
       <div class="field">
         <span class="field-label">Date you moved to the UK</span>
-        <input bind:value={moved} type="date" on:blur={save} />
+        <input aria-label="Date you moved to the UK" bind:value={moved} type="date" on:blur={save} />
       </div>
     </div>
   </section>
@@ -340,7 +291,7 @@
     </a>
   </section>
 
-  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space"></div>
 </main>
 
 <!-- ======= BILL EDIT SHEET ======= -->
@@ -353,31 +304,18 @@
 
     <div class="field">
       <span class="field-label">Bill name</span>
-      <input bind:value={editName} type="text" placeholder="e.g. Council Tax, Netflix"
+      <input aria-label="Bill name" bind:value={editName} type="text" placeholder="e.g. Council Tax, Netflix"
              maxlength="40" />
     </div>
 
-    <div class="field" style="margin-top:14px">
-      <span class="field-label">Amount</span>
-      <div class="adorn">
-        <span class="adorn-sym">£</span>
-        <input bind:value={editAmt} type="number" inputmode="decimal" step="any" placeholder="0" />
-      </div>
-    </div>
+    <div style="margin-top:14px"><Field label="Amount" bind:value={editAmt} /></div>
 
     <div class="row2" style="margin-top:14px">
-      <div class="field">
-        <span class="field-label">Due on day</span>
-        <select bind:value={editDay}>
-          {#each dayOptions as d}
-          <option value={String(d)}>{ordinal(d)}</option>
-          {/each}
-        </select>
-      </div>
+      <Field label="Due on day" day=" " bind:value={editDay} />
 
       <div class="field">
         <span class="field-label">Frequency</span>
-        <select bind:value={editEvery}>
+        <select aria-label="Frequency" bind:value={editEvery}>
           <option value="1">Monthly</option>
           <option value="3">Quarterly</option>
           <option value="6">Every 6 months</option>
@@ -448,20 +386,20 @@
   }
 
   /* ---- Field ---- */
-  .field {
+  :global(.field.field) {
     display: flex;
     flex-direction: column;
     gap: 7px;
   }
-  .field-label {
+  :global(.field-label.field-label) {
     font-size: 12.5px;
     font-weight: 600;
     color: var(--soft);
     letter-spacing: 0.01em;
     text-transform: uppercase;
   }
-  .field input,
-  .field select {
+  /* shared with components/Field.svelte; doubled class = the weight these had when scoped */
+  :global(.field.field input), :global(.field.field select) {
     width: 100%;
     padding: 11px 14px;
     border: 1.5px solid var(--rule);
@@ -473,8 +411,7 @@
     transition: border-color .15s;
     -webkit-appearance: none;
   }
-  .field input:focus,
-  .field select:focus {
+  :global(.field.field input:focus), :global(.field.field select:focus) {
     outline: none;
     border-color: var(--indigo);
   }
@@ -487,15 +424,15 @@
   }
 
   /* ---- Adorned input (£ / % prefix / suffix) ---- */
-  .adorn {
+  :global(.field.field .adorn) {
     position: relative;
     display: flex;
     align-items: stretch;
   }
-  .adorn input {
+  :global(.field.field .adorn input) {
     padding-left: 30px;
   }
-  .adorn-sym {
+  :global(.field.field .adorn-sym) {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
@@ -507,11 +444,11 @@
     font-style: normal;
     line-height: 1;
   }
-  .adorn.suf .adorn-sym {
+  :global(.field.field .adorn.suf .adorn-sym) {
     left: auto;
     right: 11px;
   }
-  .adorn.suf input {
+  :global(.field.field .adorn.suf input) {
     padding-left: 14px;
     padding-right: 30px;
   }

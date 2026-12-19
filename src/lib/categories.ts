@@ -1,4 +1,4 @@
-import type { AppState } from './types';
+import type { AppState, SpendItem } from './types';
 
 export interface Category {
   k: string;
@@ -64,3 +64,6 @@ export function catIcon(k: string): string {
 export function isInv(item: { cat?: string }): boolean {
   return item.cat === 'invest';
 }
+
+export const newestFirst = (xs: SpendItem[]): SpendItem[] =>
+  [...xs].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created ?? 0) - (a.created ?? 0)));

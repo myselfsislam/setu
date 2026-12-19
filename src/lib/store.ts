@@ -3,6 +3,7 @@ import type { AppState, CommitResult, FxMeta, Holding, Tab, UndoResult, UndoToke
 import { approxStorageBytes as approxBytes, createStateCore, syncEnabled as hasSync, type StorageLike } from './storeModel';
 import { DEFAULT_GBP_INR, FX_KEY, pickGbpInr, readCache } from './fx';
 import { upgrade } from './upgrade';
+import { tidyCopy } from './backup';
 import { fxSane } from './safety';
 import { log } from './log';
 
@@ -20,11 +21,15 @@ const ls: StorageLike = (() => { try { return localStorage; } catch { return mem
 const core = createStateCore<AppState>(ls, fresh);
 /** Data last saved by older versions is brought up to date when it is read, as the old app does. */
 function upgradeSaved() {
+  if (core.broken) return;
   const s = core.state;
-  if (!Array.isArray(s.items)) s.items = [];
-  if (upgrade(s)) core.looseWrite(s);
+  s.items ??= [];
+  const tidied = tidyCopy(s, ls);
+  if (upgrade(s) || tidied) core.looseWrite(s);
 }
-upgradeSaved();
+/** The saved data can't be read, so the app shows Recovery instead and nothing is written. */
+export let broken = false;
+try { upgradeSaved(); broken = core.broken; } catch { broken = true; }
 
 /** In memory, never persisted. Bumped by every write (patch, update, tryUpdate, commitUndoable, undo) and every reload. */
 export const revision = writable<number>(core.revision);
@@ -34,24 +39,27 @@ export const storageOk = writable<boolean>(core.probeStorage());
 // Core state store — wraps localStorage
 function createAppStore() {
   const { subscribe, set } = writable<AppState>(core.state);
+  /** Before every change: use what another tab saved. If that can't be read, start again on the Recovery screen. */
+  const latest = () => { core.refresh(); if (core.broken) location.reload(); core.state.items ??= []; return core.state; };
   const sync = () => { set(core.state); revision.set(core.revision); };
 
   return {
     subscribe,
     // Mutable patch — mutates state in-place (use for simple field sets). Storage errors swallowed (main behaviour).
     patch(fn: (s: AppState) => void) {
-      const s = core.state;
+      const s = latest();
       fn(s);
       core.looseWrite(s);
       sync();
     },
     // Immutable update — returns new state (use in Spend/Sheet components). Storage errors swallowed (main behaviour).
     update(fn: (s: AppState) => AppState) {
-      core.looseWrite(fn(core.state));
+      core.looseWrite(fn(latest()));
       sync();
     },
     reload() {
       core.reload();
+      if (core.broken) location.reload();
       upgradeSaved();
       sync();
     },

@@ -52,7 +52,7 @@
   {#if budget > 0}<p class="key">Dashed line: your budget spread evenly, {gbp(T.perDay)} a day</p>{/if}
 </section>
 
-{#if adding}<AddSpendSheet on:close={() => (adding = false)} />{/if}
+{#if adding}<AddSpendSheet onClose={() => (adding = false)} />{/if}
 
 <style>
   .today { margin: 0 12px 12px; padding: 16px 18px; }

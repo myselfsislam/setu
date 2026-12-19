@@ -79,6 +79,7 @@
   ];
   const PHASES = [[40, 10, 10, 10, 15, 15], [55, 10, 10, 10, 0, 15], [70, 10, 10, 10, 0, 0]];
   const PHASE_LABEL = ['Saving for both goals', 'Short-term goal reached', 'Both goals reached: all in India funds'];
+  const PROJ = [['Expected return per year (%)', 'ret', 0.5], ['Yearly step-up (%)', 'step', 1], ['Years to project', 'years', 1]] as const;
   const SHORT_M = 36, LONG_M = 60; // example months in which each goal is reached
 
   function defaults(): SplitPlan {
@@ -258,12 +259,10 @@
     <h2 class="sec-title">Month-by-month corpus</h2>
     <p class="muted">Projects only the four India funds, using the amounts above, starting from your India investments.</p>
     <div class="grid">
-      <label class="fld"><span class="lbl">Expected return per year (%)</span>
-        <input type="number" inputmode="decimal" step="0.5" bind:value={P.ret} /></label>
-      <label class="fld"><span class="lbl">Yearly step-up (%)</span>
-        <input type="number" inputmode="decimal" step="1" bind:value={P.step} /></label>
-      <label class="fld"><span class="lbl">Years to project</span>
-        <input type="number" inputmode="numeric" min="1" max="30" bind:value={P.years} /></label>
+      {#each PROJ as [label, k, step]}
+      <label class="fld"><span class="lbl">{label}</span>
+        <input type="number" inputmode="decimal" {step} bind:value={P[k]} /></label>
+      {/each}
       <label class="fld"><span class="lbl">Existing India funds (₹ lakh)</span>
         <input type="number" inputmode="decimal" step="0.5" value={startLakh} on:input={onStart} /></label>
       <div class="full start-src">
@@ -295,7 +294,7 @@
     <p class="note">After tax assumes you sell everything that month as an Indian resident: 12.5% on gains above ₹1.25L. UK tax is not included. Returns are not guaranteed.</p>
   </section>
 
-  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space"></div>
 </main>
 
 {#if sheet}

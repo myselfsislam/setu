@@ -1,9 +1,12 @@
 <script lang="ts">
   import { appState } from '$lib/store';
-  import { parseBackup, hasData, describe, restore, download } from '$lib/backup';
+  import { parseBackup, hasData, describe, restore, download, canUndoRestore, undoRestore, RESTORED_FLAG } from '$lib/backup';
   import type { AppState } from '$lib/types';
   import SecHeader from './SecHeader.svelte';
 
+  export let recovering = false;         // on the Recovery screen: the app's own data can't be used
+
+  let canUndo = canUndoRestore(), undoing = false;
   let pending: AppState | null = null;   // backup waiting for confirmation
   let error = '';
   let note = '';
@@ -11,12 +14,19 @@
   let fileInput: HTMLInputElement;
 
   $: since = $appState.lastBackup ? Math.floor((Date.now() - $appState.lastBackup) / 864e5) : null;
-  $: deviceHasData = hasData($appState);
+  $: deviceHasData = !recovering && hasData($appState);
+
+  function doRestore() {
+    if (!pending || !restore(pending)) { pending = null; error = 'There isn’t enough space on this device to restore that. Nothing has changed.'; return; }
+    try { sessionStorage.setItem(RESTORED_FLAG, '1'); } catch {}
+    location.reload();
+  }
+  function doUndo() { undoRestore(); location.reload(); }
 
   function take(text: string) {
     error = ''; note = '';
     try { pending = parseBackup(text); }
-    catch { pending = null; error = 'That isn’t a Setu backup. Choose the setu-backup-….json file you downloaded from Setu.'; }
+    catch { pending = null; error = 'That isn’t a Setu backup, or it’s damaged. Choose the setu-backup-….json file you downloaded from Setu.'; }
   }
 
   function onFile(e: Event) {
@@ -48,9 +58,9 @@
     <div class="confirm" role="alertdialog" aria-labelledby="bk-q">
       <p id="bk-q" class="q">Restore this backup?</p>
       <p class="hint">{describe(pending)}.
-        {#if deviceHasData}It will replace what’s on this device now (a copy of the current data is kept).{/if}</p>
+        {#if deviceHasData}It will replace what’s on this device now (you can undo this for 7 days).{/if}</p>
       <div class="acts">
-        <button class="btn btn-primary btn-sm" on:click={() => pending && restore(pending)}>Restore</button>
+        <button class="btn btn-primary btn-sm" on:click={doRestore}>Restore</button>
         <button class="btn btn-ghost btn-sm" on:click={() => pending = null}>Cancel</button>
       </div>
     </div>
@@ -63,6 +73,14 @@
       {#if deviceHasData}
       <button class="btn btn-ghost btn-sm" on:click={doDownload}>Download backup file</button>
       {/if}
+    </div>
+  {/if}
+
+  {#if canUndo && !pending}
+    <p class="hint">{undoing ? 'Go back to your data from before the restore? Anything added since then is removed.' : 'You restored a backup. Your earlier data is kept for 7 days.'}</p>
+    <div class="acts">
+      <button class="btn btn-ghost btn-sm" on:click={() => (undoing ? doUndo() : (undoing = true))}>{undoing ? 'Yes, go back' : 'Undo restore'}</button>
+      {#if undoing}<button class="btn btn-ghost btn-sm" on:click={() => (undoing = false)}>Keep this data</button>{/if}
     </div>
   {/if}
 

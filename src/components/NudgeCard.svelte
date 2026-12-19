@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
   import { activeTab } from '$lib/store';
   import type { Nudge, Tab } from '$lib/types';
 
   export let nudge: Nudge;
 
-  const dispatch = createEventDispatcher<{ dismiss: string }>();
+  export let onDismiss: (id: string) => void;
 
   const ICONS: Record<string, string> = {
     shield:  'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
@@ -34,7 +33,7 @@
     <p class="nudge-text">{nudge.body}</p>
     <div class="nudge-actions" class:bare={!nudge.cta}>
       {#if nudge.cta}<button class="nudge-cta" on:click={handleCTA}>{nudge.cta}</button>{/if}
-      <button class="nudge-dismiss" on:click={() => dispatch('dismiss', nudge.id)} aria-label="Dismiss">
+      <button class="nudge-dismiss" on:click={() => onDismiss(nudge.id)} aria-label="Dismiss">
         <svg viewBox="0 0 24 24">
           <path d="M18 6L6 18M6 6l12 12" />
         </svg>

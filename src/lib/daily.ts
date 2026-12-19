@@ -63,7 +63,7 @@ export function commitments(p: Profile): Commitment[] {
   const out: Commitment[] = [];
   const old = p as Profile & { bills?: number; plBal?: number };
   const add = (key: string, name: string, amt: unknown, o: Partial<Commitment>) => {
-    if (num(amt) > 0) out.push({ key, name, amt: num(amt), cur: 'gbp', day: 1, every: 1, from: '', grp: 'uk', src: 'uk', ...o });
+    if (num(amt) > 0) out.push({ key, name: String(name ?? ''), amt: num(amt), cur: 'gbp', day: 1, every: 1, from: '', grp: 'uk', src: 'uk', ...o });
   };
   add('rent', 'Rent', p.rent, { day: num(p.rentDay) || 1, from: p.rentFrom || '' });
   for (const x of Array.isArray(p.ukItems) ? p.ukItems : [{ id: 'bills', name: 'Bills', amt: num(old.bills), every: 1, day: 1, from: '' }]) {

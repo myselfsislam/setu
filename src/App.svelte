@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { activeTab, appState, fxRate, refreshFx } from '$lib/store';
+  import { activeTab, appState, broken, refreshFx } from '$lib/store';
   import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
@@ -8,6 +8,7 @@
   import BillsView from './views/Bills.svelte';
   import SettingsView from './views/Settings.svelte';
   import WealthView from './views/Wealth.svelte';
+  import Recovery from './components/Recovery.svelte';
   import { RESTORED_FLAG } from '$lib/backup';
 
   let restoredMsg = false;
@@ -50,6 +51,9 @@
 
 </script>
 
+<svelte:boundary>
+{#snippet failed()}<Recovery />{/snippet}
+{#if broken}<Recovery />{:else}
 <div id="setu-app">
   <a class="skip" href="#main" on:click={focusMain}>Skip to content</a>
   <BottomNav />
@@ -68,6 +72,8 @@
 
   {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}
 </div>
+{/if}
+</svelte:boundary>
 
 <style>
   #setu-app {

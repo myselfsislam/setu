@@ -3,7 +3,7 @@
   import { addDays, monthKey } from '$lib/daily';
   import { today } from '$lib/clock';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
-  import { cats, catColor, catIcon, isInv } from '$lib/categories';
+  import { cats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
   import type { SpendItem } from '$lib/types';
 
@@ -24,6 +24,11 @@
   $: totalInvest = investItems.reduce((s, x) => s + x.amt, 0);
   $: budgetLeft  = totalBudget - totalSpent;
   $: overBudget  = budgetLeft < 0;
+  $: sums = [
+    ['Spent', gbp2(totalSpent), inrCompact(totalSpent * $fxRate), overBudget ? 'over' : ''],
+    [overBudget ? 'Over budget' : 'Left', gbp(Math.abs(budgetLeft)), `of ${gbp(totalBudget)} budget`, overBudget ? 'over' : ''],
+    ...(totalInvest > 0 ? [['Invested', gbp2(totalInvest), 'not spending', 'invest']] : []),
+  ];
 
   // ---- Filter / search ----
   let filterCat = '';
@@ -42,9 +47,7 @@
   });
 
   // ---- Sort: newest first, then by created ----
-  $: sortedItems = [...filteredItems].sort((a, b) =>
-    a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created ?? 0) - (a.created ?? 0)
-  );
+  $: sortedItems = newestFirst(filteredItems);
 
   // ---- Group by date ----
   $: grouped = (() => {
@@ -77,16 +80,13 @@
     sheetOpen = true;
   }
 
-  function handleSaved(e: CustomEvent<SpendItem>) {
-    if (!editingItem) {
-      lastAdded = e.detail;
+  function handleSaved(item: SpendItem | null) {   // null = deleted
+    if (!item) lastAdded = null;
+    else if (!editingItem) {
+      lastAdded = item;
       if (undoTimer) clearTimeout(undoTimer);
       undoTimer = setTimeout(() => { lastAdded = null; }, 6000);
     }
-  }
-
-  function handleDeleted() {
-    lastAdded = null;
   }
 
   function undo() {
@@ -118,27 +118,14 @@
   <!-- Summary card -->
   <div class="summary card">
     <div class="sum-row">
+      {#each sums as [label, value, sub, cls], i}
+      {#if i}<div class="sum-divider"></div>{/if}
       <div class="sum-block">
-        <div class="sum-label">Spent</div>
-        <div class="sum-val" class:over={overBudget}>{gbp2(totalSpent)}</div>
-        <div class="sum-sub">{inrCompact(totalSpent * $fxRate)}</div>
+        <div class="sum-label">{label}</div>
+        <div class="sum-val {cls}">{value}</div>
+        <div class="sum-sub">{sub}</div>
       </div>
-      <div class="sum-divider"></div>
-      <div class="sum-block">
-        <div class="sum-label">{overBudget ? 'Over budget' : 'Left'}</div>
-        <div class="sum-val" class:over={overBudget}>
-          {overBudget ? gbp(-budgetLeft) : gbp(budgetLeft)}
-        </div>
-        <div class="sum-sub">of {gbp(totalBudget)} budget</div>
-      </div>
-      {#if totalInvest > 0}
-      <div class="sum-divider"></div>
-      <div class="sum-block">
-        <div class="sum-label">Invested</div>
-        <div class="sum-val invest">{gbp2(totalInvest)}</div>
-        <div class="sum-sub">not spending</div>
-      </div>
-      {/if}
+      {/each}
     </div>
 
     <!-- Budget bar -->
@@ -251,7 +238,7 @@
   </div>
 
   <!-- Spacer for FAB + nav -->
-  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 80px)"></div>
+  <div class="nav-space"></div>
 
   <!-- FAB -->
   <button class="fab" on:click={openAdd} aria-label="Add spending">
@@ -266,9 +253,8 @@
 {#if sheetOpen}
 <AddSpendSheet
   editItem={editingItem}
-  on:close={() => sheetOpen = false}
-  on:saved={handleSaved}
-  on:deleted={handleDeleted}
+  onClose={() => sheetOpen = false}
+  onSaved={handleSaved}
 />
 {/if}
 

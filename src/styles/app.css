@@ -48,6 +48,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 /* ── Cards and text ── */
 #setu-app .card, #setu-app .summary-bar, #setu-app .recon-wrap, #setu-app .nudge { box-shadow: none; }
 #setu-app :is(.uk-num, .uk-link, .lnk, .linkbtn, .foot a, .restore-sync, .btn-ghost, .add-btn, .nudge-cta) { color: var(--accent); }
+:is(#setu-app, main.recovery) :is(.btn-ghost, .adv summary) { color: var(--accent); }
 #setu-app .nudge-cta { text-decoration: none; font-size: 15px; padding: 8px 0; }
 #setu-app .nudge-dismiss { width: 36px; height: 36px; background: none; }
 #setu-app :is(.day-label, .section-title, .sum-label, .cat-label, .field-label, .lbl) {
@@ -112,3 +113,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
   background-image: linear-gradient(45deg, transparent 50%, var(--label) 50%), linear-gradient(-45deg, transparent 50%, var(--label) 50%);
   background-size: 6px 6px; background-position: right 18px center, right 12px center; background-repeat: no-repeat;
 }
+
+/* Room for the tab bar under the last item (wide.css hides it) */
+.nav-space { height: calc(var(--nav-h) + var(--safe-b) + var(--gap, 24px)); }
+.home .nav-space { --gap: 16px; }
+.spend .nav-space { --gap: 80px; }

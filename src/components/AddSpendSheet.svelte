@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { appState } from '$lib/store';
   import { today as day } from '$lib/clock';
   import { bottomSheet } from '$lib/actions/bottomSheet';
@@ -8,11 +8,8 @@
 
   export let editItem: SpendItem | null = null;
 
-  const dispatch = createEventDispatcher<{
-    close: void;
-    saved: SpendItem;
-    deleted: string; // item id
-  }>();
+  export let onClose: () => void;
+  export let onSaved: (item: SpendItem | null) => void = () => {};
 
   $: allCats = cats($appState);
 
@@ -30,12 +27,7 @@
       note     = editItem.note ?? '';
       selectedCat = editItem.cat;
       dateStr  = editItem.date;
-    } else {
-      amt = '';
-      note = '';
-      selectedCat = 'other';
-      dateStr = today;
-    }
+    } else dateStr = today;
     setTimeout(() => amtEl?.focus(), 80);
   });
 
@@ -65,21 +57,15 @@
       }
     });
 
-    dispatch('saved', item);
-    dispatch('close');
+    onSaved(item);
+    onClose();
   }
 
   function handleDelete() {
     if (!editItem) return;
     appState.update(s => ({ ...s, items: s.items.filter(x => x.id !== editItem!.id) }));
-    dispatch('deleted', editItem.id);
-    dispatch('close');
-  }
-
-  function handleBackdrop(e: MouseEvent) {
-    if ((e.target as HTMLElement).classList.contains('sheet-backdrop')) {
-      dispatch('close');
-    }
+    onSaved(null);
+    onClose();
   }
 
   // Min date: 1 year back
@@ -87,7 +73,7 @@
 </script>
 
 <!-- Backdrop -->
-<div class="sheet-backdrop" use:bottomSheet={() => dispatch('close')} on:click={handleBackdrop} role="presentation">
+<div class="sheet-backdrop" use:bottomSheet={onClose} on:click|self={onClose} role="presentation">
   <div class="sheet" role="dialog" aria-modal="true"
        aria-label={editItem ? 'Edit spending item' : 'Add spending'}>
 
@@ -157,7 +143,7 @@
       {#if editItem}
       <button class="btn btn-ghost btn-sm del-btn" on:click={handleDelete}>Delete</button>
       {/if}
-      <button class="btn btn-ghost btn-sm" on:click={() => dispatch('close')}>Cancel</button>
+      <button class="btn btn-ghost btn-sm" on:click={onClose}>Cancel</button>
       <button class="btn btn-primary" on:click={handleSave}>
         {editItem ? 'Save changes' : 'Add'}
       </button>
