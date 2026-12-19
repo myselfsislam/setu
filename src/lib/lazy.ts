@@ -10,6 +10,7 @@ const LOADERS: Record<SheetKind, () => Promise<SheetModule>> = {
   import: () => import('../components/ImportSheet.svelte'),
   money: () => import('../components/MoneySheet.svelte'),
   holding: () => import('../components/HoldingSheet.svelte'),
+  account: () => import('../components/AccountSheet.svelte'),
 };
 const cache = new Map<SheetKind, Promise<SheetModule>>();
 const failedBefore = new Set<SheetKind>();
@@ -47,7 +48,7 @@ let prefetched = false;
 export function prefetchSheets(): void {
   if (prefetched || typeof window === 'undefined') return;
   prefetched = true;
-  const run = () => { for (const k of Object.keys(LOADERS) as SheetKind[]) loadSheet(k).catch(() => {}); void loadReminders(); };
+  const run = () => { for (const k of Object.keys(LOADERS) as SheetKind[]) loadSheet(k).catch(() => {}); void loadReminders(); void loadIndmoney(); };
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (ric) ric(run, { timeout: 3000 }); else setTimeout(run, 1500);
 }
@@ -55,8 +56,14 @@ export function prefetchSheets(): void {
 /** The reminders card at the end of Bills. Without a connection on a first visit it is simply not there. */
 export const loadReminders = () => import('../components/RemindersCard.svelte').then(m => m?.default ?? null, () => null);
 
+/** The INDmoney table in Wealth, the same way. */
+export const loadIndmoney = () => import('../components/IndmoneyCard.svelte').then(m => m?.default ?? null, () => null);
+
 /** Live fund and share prices, and growth on EPF or fixed deposits. Failures are silent: the saved values stay. */
 export const refreshWealth = (): void => { import('./wealth/prices.ts').then(m => m?.refreshPrices()).catch(() => {}); };
+
+/** Only when someone is signed in: nothing about accounts loads otherwise. */
+export const startSync = (): void => { import('./sync/engine').then(m => m?.start()).catch(() => {}); };
 
 /** Q12: cache-busted GET of this page; 'new' if the live index.html names a different entry chunk. */
 export async function probeDeploy(signal?: AbortSignal): Promise<DeployProbe> {
@@ -78,7 +85,7 @@ export function installPreloadGuard(): void {
   if (typeof window === 'undefined') return;
   window.addEventListener('vite:preloadError', (e: Event) => {
     const err = (e as Event & { payload?: { message?: string } }).payload;
-    const kind = /(Isa|Import|Money|Holding)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
+    const kind = /(Isa|Import|Money|Holding|Account)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
     if (kind) reason[kind] = err;
     e.preventDefault();   // every import in this file copes with a missing part
   });

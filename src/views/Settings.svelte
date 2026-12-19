@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState, openSheet } from '$lib/store';
+  import { appState, openSheet, syncOn, syncStatus } from '$lib/store';
   import { takeHome, isScot, indiaItemsOf } from '$lib/finance';
   import { scaleBudgets } from '$lib/categories';
   import { hasLoan, LOAN_NAMES, loansOf } from '$lib/loans';
@@ -173,13 +173,20 @@
     </div>
   </section>
 
+  <!-- ======= ACCOUNT ======= -->
+  <section class="card settings-section">
+    <SecHeader title="Account and sync" d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5" />
+    <p class="hint" style="margin-bottom:14px">{$syncOn ? $syncStatus.text : 'Optional. See the same data on your phone and computer, encrypted so only you can read it.'}</p>
+    <button class="btn btn-tonal btn-sm" on:click={() => openSheet('account', 'Your account')}>{$syncOn ? 'Manage account' : 'Sign in or create account'}</button>
+  </section>
+
   {#if !emptyAtOpen}<BackupCard />{/if}
 
   <!-- ======= ADVANCED ======= -->
   <section class="card settings-section">
     <SecHeader title="Advanced" d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M20 12h2M2 12h2M12 20v2M12 2v2" />
     <p class="hint" style="margin-bottom:14px">
-      Goals, retirement planning, sync and the moving checklist are still in the older version.
+      Goals, retirement planning and the moving checklist are still in the older version.
     </p>
     <a href="/setu/legacy.html" class="btn btn-ghost btn-sm" target="_self">
       Open full settings →

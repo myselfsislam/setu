@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState } from '$lib/store';
+  import { appState, syncOn } from '$lib/store';
   import { parseBackup, hasData, describe, restore, download, canUndoRestore, undoRestore, RESTORED_FLAG } from '$lib/backup';
   import type { AppState } from '$lib/types';
   import SecHeader from './SecHeader.svelte';
@@ -52,7 +52,7 @@
 <section class="card settings-section" id="backup" aria-label="Backup and restore">
   <SecHeader title="Backup and restore" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
 
-  <p class="hint">Your data is saved only on this device. A backup file lets you move it to a new phone or browser, or get it back if it’s cleared.</p>
+  <p class="hint">{$syncOn ? '' : 'Your data is saved only on this device. '}A backup file lets you move it to a new phone or browser, or get it back if it’s cleared.</p>
 
   {#if pending}
     <div class="confirm" role="alertdialog" aria-labelledby="bk-q">
@@ -77,7 +77,7 @@
   {/if}
 
   {#if canUndo && !pending}
-    <p class="hint">{undoing ? 'Go back to your data from before the restore? Anything added since then is removed.' : 'You restored a backup. Your earlier data is kept for 7 days.'}</p>
+    <p class="hint">{undoing ? `Go back to your earlier data? Anything added here since then is removed${$syncOn ? ', and you may be signed out' : ''}.` : `${$syncOn ? 'Your account’s data replaced what was here' : 'You restored a backup'}. Your earlier data is kept for 7 days.`}</p>
     <div class="acts">
       <button class="btn btn-ghost btn-sm" on:click={() => (undoing ? doUndo() : (undoing = true))}>{undoing ? 'Yes, go back' : 'Undo restore'}</button>
       {#if undoing}<button class="btn btn-ghost btn-sm" on:click={() => (undoing = false)}>Keep this data</button>{/if}

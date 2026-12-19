@@ -230,10 +230,10 @@
   <div class="restore card" role="note">
     <p class="setup-title">Already use Setu?</p>
     <p class="setup-sub">Your data isn't on this device yet. Restore your Setu backup file to bring everything back.</p>
-    <p class="restore-warn">Don't add anything here first, or it could mix with your synced data.</p>
+    <p class="restore-warn">Have an account? Sign in and your data appears here.</p>
     <div class="restore-acts">
       <button class="btn btn-primary btn-sm" on:click={openRestore}>Restore a backup file</button>
-      <a href="/setu/legacy.html" class="restore-sync" target="_self">I use sync instead →</a>
+      <button class="restore-sync" on:click={() => openSheet('account', 'Your account')}>Sign in instead →</button>
     </div>
   </div>
   {/if}
@@ -463,7 +463,7 @@
   .restore { margin: 4px 12px 12px; padding: 16px 18px; border: 1.5px solid var(--indigo); }
   .restore .setup-sub { margin-bottom: 8px; }
   .restore-acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .restore-sync { font-size: 13px; font-weight: 600; color: var(--indigo); text-decoration: none; }
+  .restore-sync { font-size: 13px; font-weight: 600; color: var(--indigo); text-decoration: none; min-height: 44px; }
   .restore-warn { font-size: 12.5px; color: var(--rani); font-weight: 500; margin-bottom: 12px; }
 
   /* Setup prompt */

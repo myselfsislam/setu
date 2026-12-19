@@ -21,26 +21,16 @@ create policy "update own vault" on public.vaults for update using (auth.uid() =
 create policy "delete own vault" on public.vaults for delete using (auth.uid() = user_id);
 ```
 
-## 3. Email sign-in with a 6-digit code
-1. **Authentication → Sign In / Providers → Email**: enabled. Leave "Confirm email" on.
-2. **Authentication → Email Templates → Magic Link**: replace the body with:
-   ```html
-   <h2>Your Setu sign-in code</h2>
-   <p>Enter this code in Setu: <strong style="font-size:24px">{{ .Token }}</strong></p>
-   <p>It expires in 1 hour. If you didn't ask for it, ignore this email.</p>
-   ```
-   Do the same for **Confirm signup** (first-time users get this one).
-3. **Authentication → URL Configuration**: Site URL `https://myselfsislam.github.io/setu/`.
-4. Optional but recommended for launch: **Project Settings → Authentication → SMTP** with your own email provider (Supabase's built-in email is limited to a few emails an hour).
+## 3. Email sign-in
+1. **Authentication → Sign In / Providers → Email**: enabled. Leave "Confirm email" on, and leave password rules at "no required characters": the app sends a key made from the password, not the password.
+2. **Authentication → URL Configuration → Site URL**: `https://myselfsislam.github.io/setu/`. Links in emails open the app there.
+3. Recommended: **Project Settings → Authentication → SMTP** with your own email provider (the built-in one sends only a few emails an hour).
 
-## 4. Switch it on in Setu
+## 4. Where it is in the code (since 20 December 2026)
+Project `bdufafdctkrjakmixsuq` (EU West). The address and the public `anon` key are in `src/lib/sync/client.ts`; the address is also allowed in `scripts/csp.mjs`. The anon key is safe to publish: row-level security lets each signed-in person reach only their own row.
 
-**Done (25 Oct 2026):** project `bdufafdctkrjakmixsuq` (EU West) is connected in `index.html`. Setu accepts both the 6-digit code and the sign-in link in Supabase's standard email, so the email-template step is optional.
-
-Still required in the dashboard: **Authentication → URL Configuration → Site URL = `https://myselfsislam.github.io/setu/`**, otherwise the sign-in link opens `localhost:3000`.
-
-Send the Project URL and anon key to be added to `SYNC_CFG` in `index.html`:
-```js
-var SYNC_CFG={url:'https://YOUR-PROJECT.supabase.co',anon:'YOUR-ANON-KEY'};
-```
-The anon key is safe to publish: row-level security means each signed-in user can only read and write their own encrypted row.
+- **Password → two keys** (`src/lib/sync/crypto.ts`): PBKDF2-SHA256, 600,000 rounds, salted with the email, then HKDF. `auth` is sent as the Supabase password. `wrap` stays on the device and opens the random vault key.
+- **`vaults.salt`** holds `{"v":2,"w":[…]}`, the vault key wrapped by `wrap`. A plain salt means an account from the old app, where the password itself was sent and was the key.
+- **Changing a password** saves the data under a new key that both passwords open, then changes the sign-in, then removes the old way in. Stopping anywhere leaves one password that works.
+- **The session** in `setu-sync` keeps the old app's format, so `legacy.html` syncs with the same sign-in. It can't sign anyone in itself.
+- Tests: `tests/unit/sync.test.ts`, and `tests/account.py` through checklist line 9.

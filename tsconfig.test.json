@@ -7,7 +7,7 @@
   "include": [
     "tests/unit/**/*.ts",
     "src/lib/types.ts", "src/lib/safety.ts", "src/lib/fx.ts", "src/lib/deploy.ts", "src/lib/storeModel.ts", "src/lib/log.ts", "src/lib/daily.ts", "src/lib/reminders.ts", "src/lib/loans.ts", "src/lib/moneyEdit.ts",
-    "src/lib/wealth/**/*.ts", "src/lib/import/**/*.ts"
+    "src/lib/sync/crypto.ts", "src/lib/sync/merge.ts", "src/lib/wealth/**/*.ts", "src/lib/import/**/*.ts"
   ],
   "exclude": ["node_modules", "app"]
 }

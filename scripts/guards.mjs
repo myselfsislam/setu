@@ -14,13 +14,15 @@ const ref = git(`git rev-parse --verify ${base}`) ? base : (git('git rev-parse -
 
 // legacy.html is frozen (ADR-000). Change this only for an edit the owner has approved.
 // 2026-12-19: the privacy wording on two screens, which promised more than sync does.
-const LEGACY_SHA256 = 'b4f3d46b8a453223aca37b1a914931597b4446ac938e26aa9a13a0db50b5ad43';
+// 2026-12-20: accounts are managed in the new app; the old sign-in screens, which sent the password itself, are gone.
+const LEGACY_SHA256 = 'f55af36ed2646e153a053fe9364a460721a9f9d59136aecff00e4bab96886b9a';
 if (createHash('sha256').update(readFileSync('legacy.html')).digest('hex') !== LEGACY_SHA256) fail.push('legacy.html changed (frozen, ADR-000)');
 
 for (const f of src) {
   const t = text(f);
   if (/12000|12_000|12,000/.test(t)) fail.push(`${f}: literal 12000 (ISA rules live in isaRules.ts)`);
-  if (/getItem\(\s*['"]setu-sync['"]/.test(t)) fail.push(`${f}: reads setu-sync (Q10/SEC-D6: key enumeration only)`);
+  // Only the account code may read the sign-in session (2026-12-19: accounts moved into this app).
+  if (/getItem\(\s*['"]setu-sync['"]/.test(t) || (/(const|let) \w+ = ['"]setu-sync['"]/.test(t) && !/src\/lib\/(sync\/client|storeModel)\.ts$/.test(f))) fail.push(`${f}: reads setu-sync (Q10/SEC-D6: key enumeration only)`);
 }
 if (ref) {
   const added = (git(`git diff --name-only --diff-filter=A ${ref} -- src`) ?? '').split('\n').filter(Boolean);
@@ -35,7 +37,7 @@ for (const f of src.filter(f => f.startsWith('src/lib/import/'))) {
   if (/Object\.assign\(/.test(text(f))) warn.push(`${f}: Object.assign( (SEC-D3 advisory: never merge parsed objects into a Holding)`);
 }
 for (const f of src.filter(f => /\.(svelte|ts)$/.test(f) && !f.endsWith('lazy.ts'))) {
-  if (/from ['"][^'"]*(IsaSheet|ImportSheet|MoneySheet|HoldingSheet)\.svelte['"]/.test(text(f))) fail.push(`${f}: static import of a lazy sheet (ADR-006)`);
+  if (/from ['"][^'"]*(IsaSheet|ImportSheet|MoneySheet|HoldingSheet|AccountSheet)\.svelte['"]/.test(text(f))) fail.push(`${f}: static import of a lazy sheet (ADR-006)`);
   if (/from ['"](\$lib|\.\.?\/[^'"]*)\/import(\/index)?(\.ts)?['"]/.test(text(f)) && !/components\/(ImportSheet|ImportPreview)\.svelte$/.test(f) && !f.startsWith('src/lib/import/')) {
     fail.push(`${f}: static import of $lib/import outside the lazy import sheet (ADR-006)`);
   }

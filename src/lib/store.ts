@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { AppState, CommitResult, FxMeta, Holding, SheetKind, SheetPayload, Tab, UndoResult, UndoToken } from './types';
+import type { AppState, CommitResult, FxMeta, Holding, SheetKind, SheetPayload, SyncStatus, Tab, UndoResult, UndoToken } from './types';
 import { approxStorageBytes as approxBytes, createStateCore, syncEnabled as hasSync, type StorageLike } from './storeModel';
 import { DEFAULT_GBP_INR, FX_KEY, pickGbpInr, readCache } from './fx';
 import { upgrade } from './upgrade';
@@ -92,6 +92,9 @@ export const undo = appState.undo;
 
 /** Q10: legacy Supabase sync is on (detected by key enumeration; the value is never read). */
 export const syncEnabled = (): boolean => hasSync(ls);
+/** Whether an account is signed in here, and how syncing is going (sync/engine.ts keeps both up to date). */
+export const syncOn = writable(syncEnabled());
+export const syncStatus = writable<SyncStatus>({ st: 'off', text: '' });
 /** Q6: approximate bytes used; copy must say "about". */
 export const approxStorageBytes = (): number => approxBytes(ls);
 

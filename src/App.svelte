@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { activeTab, appState, broken, refreshFx, sheet, undo } from '$lib/store';
-  import { prefetchSheets, refreshWealth } from '$lib/lazy';
+  import { activeTab, appState, broken, openSheet, refreshFx, sheet, syncEnabled, undo } from '$lib/store';
+  import { prefetchSheets, refreshWealth, startSync } from '$lib/lazy';
   import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
@@ -15,7 +15,7 @@
   import type { SheetResult, UndoToken } from '$lib/types';
   import { RESTORED_FLAG } from '$lib/backup';
 
-  let restoredMsg = false;
+  let restoredMsg = '';
 
   let toast: { message: string; token?: UndoToken } | null = null;
   function closeSheet(r?: SheetResult) {
@@ -48,16 +48,28 @@
     m.focus();
   }
 
+  /** Links in account emails come back here with a token in the address, and the old app sends people to #account. */
+  function readLink() {
+    const h = location.hash.slice(1);
+    if (broken || (h !== 'account' && !/(^|&)(access_token|error_description)=/.test(h))) return;
+    history.replaceState(null, '', location.pathname);
+    openSheet('account', 'Your account', { link: h === 'account' ? '' : h });
+  }
+
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
     refreshFx();
     prefetchSheets();
+    if (!broken && syncEnabled()) startSync();
+    readLink();
+    window.addEventListener('hashchange', readLink);
     // Confirm a backup restore that just reloaded the page
     try {
-      if (sessionStorage.getItem(RESTORED_FLAG)) {
+      const did = sessionStorage.getItem(RESTORED_FLAG);
+      if (did) {
         sessionStorage.removeItem(RESTORED_FLAG);
-        restoredMsg = true;
-        setTimeout(() => { restoredMsg = false; }, 4000);
+        restoredMsg = did === '1' ? 'Backup restored' : did;
+        setTimeout(() => { restoredMsg = ''; }, 4000);
       }
     } catch {}
     // Reload state if another tab updates localStorage
@@ -92,7 +104,7 @@
   {#if toast}
     <Toast message={toast.message} action={toast.token ? 'Undo' : null} testid="toast-undo" onAction={undoLast} onDismiss={() => (toast = null)} />
   {/if}
-  {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}
+  {#if restoredMsg}<div class="restored" role="status">{restoredMsg}. Your data is here.</div>{/if}
 </div>
 {/if}
 </svelte:boundary>

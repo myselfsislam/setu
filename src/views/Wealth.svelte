@@ -5,11 +5,10 @@
   import { netWorth } from '$lib/wealth/networth';
   import { isIsa, isLinked } from '$lib/wealth/isa';
   import { londonToday } from '$lib/wealth/taxYear';
-  import { refreshWealth } from '$lib/lazy';
+  import { loadIndmoney, refreshWealth } from '$lib/lazy';
   import NetWorthHero from '../components/NetWorthHero.svelte';
   import SourceBreakdown from '../components/SourceBreakdown.svelte';
   import IsaCard from '../components/IsaCard.svelte';
-  import IndmoneyCard from '../components/IndmoneyCard.svelte';
   import type { Holding, SplitPlan } from '$lib/types';
 
   // ── Recorded investments (shared with the legacy app) ──────────
@@ -147,7 +146,7 @@
   </section>
   {/if}
 
-  <IndmoneyCard holdings={H} {fx} {today} onImport={() => openImport()} />
+  {#await loadIndmoney() then Card}{#if Card}<Card holdings={H} {fx} {today} onImport={() => openImport()} />{/if}{/await}
 
   <!-- ===== Monthly investment split ===== -->
   <section class="card sec">

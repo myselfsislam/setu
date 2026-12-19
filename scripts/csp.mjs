@@ -6,7 +6,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  "connect-src 'self' https://api.frankfurter.dev https://api.mfapi.in",
+  "connect-src 'self' https://api.frankfurter.dev https://api.mfapi.in https://bdufafdctkrjakmixsuq.supabase.co",
   "worker-src 'self'",
   "manifest-src 'self'",
   "frame-src 'none'",

@@ -4,6 +4,7 @@ Prints PASS or FAIL per line. --write also fills in the Result column of the che
 Exit code 1 if any of the lines run fails. All data here is made up."""
 import concurrent.futures as cf, functools, http.server, json, os, re, subprocess, sys, threading
 from playwright.sync_api import sync_playwright
+import account
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DIST = os.path.join(os.path.dirname(HERE), 'dist')
 if not os.path.exists(DIST + '/index.html'): sys.exit('Run "npm run build" first')
@@ -289,7 +290,13 @@ def opens_offline(a):
     assert pg.locator('.balance-gbp').count(), 'the app does not open without a connection'
     a.tab(pg, 'Settings'); pg.get_by_role('button', name='Add a bill').click(); pg.get_by_label('Bill name').wait_for(timeout=5000)
 
-LINES = {1: data_is_kept, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline, 10: everyday_money_is_edited}
+def data_is_kept_and_opens_offline(a): data_is_kept(a); opens_offline(a)
+def account_and_sync(a):
+    def part(n):   # each with its own browser
+        with sync_playwright() as pw: b = App(pw, a.url); account.check(b, DATA, same, n); b.b.close()
+    with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(4)]]
+
+LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: everyday_money_is_edited}
 def run(n):
     srv, url = serve()
     try:

@@ -249,11 +249,13 @@ export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'quota'
 
 // ── Lazy sheets (ADR-006, Q12) ──
 export type DeployProbe = 'new' | 'same' | 'unknown';
-export type SheetKind = 'isa' | 'import' | 'money' | 'holding';
+export type SheetKind = 'isa' | 'import' | 'money' | 'holding' | 'account';
+/** Syncing, in a word (sync/engine.ts). again = sign in again, gone = the online copy was deleted. */
+export interface SyncStatus { st: 'off' | 'ok' | 'busy' | 'offline' | 'retry' | 'again' | 'gone' | 'locked' | 'storage' | 'wrong'; text: string }
 export type MoneyForm = 'bill' | 'india' | 'loan' | 'debt' | 'income' | 'budgets' | 'export' | 'reset';
 export type SheetLoadState = 'idle' | 'loading' | 'ready' | 'offline' | 'failed' | 'stale';
 /** What LazySheetHost hands a lazy sheet (design-system 6.26): the ISA to edit, the field to focus, a dropped file. */
-export interface SheetPayload { id?: string; focus?: 'paid'; file?: File; form?: MoneyForm; month?: string }
+export interface SheetPayload { id?: string; focus?: 'paid'; file?: File; form?: MoneyForm; month?: string; link?: string }
 /** What a lazy sheet hands back on success: the toast text and, for destructive commits, the Undo token (Q2). */
 export interface SheetResult { message?: string; token?: UndoToken }
 /** Props every lazy sheet body accepts. onClose() without a result = cancel (nothing saved). */

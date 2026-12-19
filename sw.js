@@ -1,5 +1,5 @@
 /* Setu service worker: works offline, keeps the app fast. Bump VERSION on every release. */
-const VERSION = 'setu-v85-2026-12-19-everyday-money';
+const VERSION = 'setu-v86-2026-12-20-account';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2', './icons/setu-192.png', './icons/setu-512.png', './icons/apple-touch-icon.png'];
 
 // Pages may be reused for 10 minutes by the browser (GitHub Pages says so). Always ask if there is a newer one.
