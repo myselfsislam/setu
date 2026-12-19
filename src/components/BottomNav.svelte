@@ -13,6 +13,12 @@
     { id: 'plan',     label: 'Plan',     path: 'M14.106 5.553a2 2 0 001.788 0l3.659-1.83A1 1 0 0121 4.619v12.764a1 1 0 01-.553.894l-4.553 2.277a2 2 0 01-1.788 0l-4.212-2.106a2 2 0 00-1.788 0l-3.659 1.83A1 1 0 013 19.381V6.618a1 1 0 01.553-.894l4.553-2.277a2 2 0 011.788 0zM15 5.764v15M9 3.236v15' },
     { id: 'settings', label: 'Settings', path: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z' },
   ];
+
+  // Choosing the screen you're on goes back to the top
+  function select(id: Tab) {
+    if ($activeTab === id) window.scrollTo({ top: 0, behavior: 'smooth' });
+    else activeTab.set(id);
+  }
 </script>
 
 <!-- One nav DOM at every width (ADR-003). nav-shell is display:contents below 768, so the 375 box tree is unchanged.
@@ -27,9 +33,9 @@
       class="nav-item"
       class:only-wide={item.id === 'plan'}
       class:active={$activeTab === item.id}
-      on:click={() => activeTab.set(item.id)}
+      on:click={() => select(item.id)}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d={item.path} />
       </svg>
       <span>{item.label}</span>

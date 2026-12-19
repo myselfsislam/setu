@@ -11,6 +11,9 @@ const LOADERS: Record<SheetKind, () => Promise<SheetModule>> = {
 };
 const cache = new Map<SheetKind, Promise<SheetModule>>();
 const failedBefore = new Set<SheetKind>();
+/** Why each sheet last failed. The guard below stops Vite rethrowing, so a failed import resolves to undefined. */
+const reason: Partial<Record<SheetKind, unknown>> = {};
+const must = (kind: SheetKind) => (m?: SheetModule) => { if (!m) throw reason[kind]; return m; };
 
 /** One cached promise per kind; a rejection clears it so Retry re-imports (L-15b).
  *  Chromium 160 caches a failed dynamic import in its module map, so re-importing the same URL never touches the
@@ -20,12 +23,13 @@ const failedBefore = new Set<SheetKind>();
 export function loadSheet(kind: SheetKind): Promise<SheetModule> {
   let p = cache.get(kind);
   if (!p) {
-    p = LOADERS[kind]()
+    p = LOADERS[kind]().then(must(kind))
       .catch((e: unknown) => {
         const url = failedBefore.has(kind) ? failedChunkUrl(e, location.origin) : null;
         if (!url) throw e;
         return import(/* @vite-ignore */ `${url}?retry=${Date.now()}`) as Promise<SheetModule>;
       })
+      .then(must(kind))
       .then(m => { failedBefore.delete(kind); return m; }, (e: unknown) => {
         failedBefore.add(kind);
         cache.delete(kind);
@@ -65,7 +69,8 @@ export async function probeDeploy(signal?: AbortSignal): Promise<DeployProbe> {
 export function installPreloadGuard(): void {
   if (typeof window === 'undefined') return;
   window.addEventListener('vite:preloadError', (e: Event) => {
-    const msg = String((e as Event & { payload?: { message?: string } }).payload?.message ?? '');
-    if (/IsaSheet|ImportSheet/.test(msg)) e.preventDefault();
+    const err = (e as Event & { payload?: { message?: string } }).payload;
+    const kind = /(Isa|Import)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
+    if (kind) { reason[kind] = err; e.preventDefault(); }
   });
 }

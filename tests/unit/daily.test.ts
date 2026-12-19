@@ -34,18 +34,18 @@ test('the balance counts only bills that are paid; the rest are still to pay', (
   assert.deepEqual([un.bank, un.toPay], [2820, 1150]);      // unticking rent puts it back in the bank
 });
 
-test('quarterly and yearly bills count only when taken; with no month known they are flagged, not guessed', () => {
+test('quarterly and yearly bills count only when taken; with no month known they count every month, as in the old app, and are flagged', () => {
   const s = st({ ukItems: [uk('car', 600, 10, 12, '2026-03'), uk('water', 90, 10, 3, '2026-09'), uk('tv', 170, 10, 12)] });
-  assert.deepEqual(billsFor(s, '2026-12', 125, T).map(b => b.name), ['water']);
-  assert.deepEqual(billsFor(s, '2027-03', 125, T).map(b => b.name), ['car', 'water']);
-  assert.deepEqual(billsFor(s, '2026-02', 125, T), []);
+  assert.deepEqual(billsFor(s, '2026-12', 125, T).map(b => b.name), ['tv', 'water']);
+  assert.deepEqual(billsFor(s, '2027-03', 125, T).map(b => b.name), ['car', 'tv', 'water']);
+  assert.deepEqual(billsFor(s, '2026-02', 125, T).map(b => b.name), ['tv']);
   assert.deepEqual(commitments(s.profile!).filter(needsMonth).map(c => c.name), ['tv']);
 });
 
 test('India: loans and items convert at the rate; the Indian account never touches the UK balance; skips and old ticks hold', () => {
   const s = st({ debts: { car: { emi: 12500 } }, indiaItems: [
-    { id: 'a', name: 'Family', amt: 25000, kind: 'cost', src: 'uk', every: 'month' }, { id: 'b', name: 'LIC', amt: 5000, kind: 'cost', src: 'in', every: 'month' },
-    { id: 'c', name: 'SIP', amt: 6250, kind: 'invest', src: 'uk', every: 'month' }] },
+    { id: 'a', name: 'Family', amt: 25000, kind: 'cost', src: 'uk' }, { id: 'b', name: 'LIC', amt: 5000, kind: 'cost', src: 'in' },
+    { id: 'c', name: 'SIP', amt: 6250, kind: 'invest', src: 'uk' }] },
     { skip: { '2026-12': { 'debt:car': 1 } }, pay: { '2026-12': { 'inv:c': { st: 'unpaid' } } } as unknown as AppState['pay'] });
   const b = balance(s, '2026-12', 125, T, 1000);
   assert.deepEqual([b.paid, b.toPay, b.bank], [200, 50, 800]);

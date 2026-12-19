@@ -1,0 +1,114 @@
+/* Look shared by every screen size: header, cards, lists and form controls. phone.css and wide.css add the layouts.
+   `#setu-app` in the selectors is deliberate: it out-ranks the views' own scoped styles. */
+:root {
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 22px;
+  --gutter: 16px;
+  --label: var(--text-2);        /* small grey text: AA contrast on both the page and cards */
+  --accent: var(--accent-ink);
+  --press: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+html.sheet-open, html.sheet-open body { overflow: hidden; }
+
+/* 16px or more: below that, iOS zooms the whole screen when a field is tapped */
+#setu-app :is(input, select, textarea):not(.amt-input) { font-size: 16px; }
+#setu-app input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+#setu-app input[type='number']::-webkit-inner-spin-button,
+#setu-app input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ── App bar ── */
+#setu-app .app-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; top: 0; z-index: 90;
+  min-height: calc(56px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+  background: var(--bg);
+  border-bottom: .5px solid transparent;
+  transition: border-color .15s;
+}
+#setu-app .app-bar.scrolled { border-bottom-color: var(--rule); }
+#setu-app .app-bar h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+#setu-app .month-pill {
+  display: flex; align-items: center; margin-right: -8px;
+  font-size: 15px; font-weight: 600; color: var(--ink);
+}
+#setu-app .month-pill span { min-width: 70px; text-align: center; }
+#setu-app .month-pill button { width: 40px; height: 44px; display: grid; place-items: center; color: var(--accent); border-radius: 12px; }
+#setu-app .month-pill button:active { background: var(--press); }
+#setu-app .month-pill button:disabled { color: var(--faint); opacity: .5; }
+#setu-app .month-pill svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+#setu-app .page-header { padding: 0; }
+#setu-app .save-toast {
+  position: fixed; z-index: 95; right: var(--gutter); top: calc(env(safe-area-inset-top, 0px) + 18px);
+}
+
+
+/* ── Cards and text ── */
+#setu-app .card, #setu-app .summary-bar, #setu-app .recon-wrap, #setu-app .nudge { box-shadow: none; }
+#setu-app :is(.uk-num, .uk-link, .lnk, .linkbtn, .foot a, .restore-sync, .btn-ghost, .add-btn, .nudge-cta) { color: var(--accent); }
+#setu-app .nudge-cta { text-decoration: none; font-size: 15px; padding: 8px 0; }
+#setu-app .nudge-dismiss { width: 36px; height: 36px; background: none; }
+#setu-app :is(.day-label, .section-title, .sum-label, .cat-label, .field-label, .lbl) {
+  text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--label);
+}
+#setu-app :is(.day-total, .section-sub, .sum-sub, .item-cat, .item-amt small, .bill-meta, .bill-amt small,
+              .hint, .empty-hint, .footer-note, .foot, .nudge-more, .metric-inr) { font-size: 13px; }
+#setu-app :is(.day-total, .section-sub, .sum-sub, .item-cat, .item-amt small, .bill-meta, .bill-amt small,
+              .hint:not(.ok), .empty-hint, .footer-note, .foot, .nudge-more, .item-freq, .opt) { color: var(--label); }
+
+#setu-app .sheet-head .sheet-title { margin: 0; }
+
+/* ── Lists: one grouped card with hairlines, instead of a card per row ── */
+#setu-app .fchip { padding: 8px 14px; font-size: 14px; background: var(--card); border-color: transparent; color: var(--label); }
+#setu-app .fchip.active { background: var(--cc, var(--indigo)); color: #fff; }
+#setu-app .search-input { border-color: transparent; background: var(--rule); border-radius: 12px; padding-block: 9px; }
+#setu-app .day-group { margin-bottom: 8px; }
+#setu-app .log .item-row {
+  position: relative; margin: 0; border-radius: 0; box-shadow: none; padding: 11px 14px; min-height: 60px;
+}
+#setu-app .log .item-row:active { transform: none; background: color-mix(in srgb, var(--card) 92%, var(--ink)); }
+#setu-app .log .day-header + .item-row { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+#setu-app .log .item-row:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+#setu-app .log .day-header + .item-row:last-child { border-radius: var(--r-lg); }
+#setu-app .log .item-row + .item-row::before,
+#setu-app .bill-row + .bill-row::before {
+  content: ''; position: absolute; top: 0; right: 0; left: 64px; height: 1px; background: var(--rule);
+}
+#setu-app .item-av { width: 36px; height: 36px; border-radius: 50%; }
+#setu-app .item-av svg { width: 18px; height: 18px; }
+#setu-app .item-note, #setu-app .bill-name { font-size: 16px; }
+#setu-app .item-amt b, #setu-app .bill-amt b { font-size: 16px; font-weight: 600; }
+
+#setu-app .bill-list { gap: 0; background: var(--card); border-radius: var(--r-lg); overflow: hidden; }
+#setu-app .bill-row { position: relative; border-radius: 0; box-shadow: none; padding: 12px 12px 12px 16px; opacity: 1; }
+#setu-app .bill-row + .bill-row::before { left: 16px; }
+#setu-app .bill-row.paid :is(.bill-name, .bill-amt b) { color: var(--label); font-weight: 500; }
+#setu-app .toggle-btn { width: 44px; height: 44px; border: 0; }
+#setu-app .toggle-btn svg { width: 28px; height: 28px; }
+#setu-app .toggle-btn.is-paid { background: none; color: var(--mint); }
+
+
+/* ── Forms ── */
+#setu-app .settings-section { padding: 16px; }
+#setu-app .settings-section .sec-header { margin-bottom: 14px; }
+#setu-app .sec-header h2, #setu-app .sec-title { font-size: 17px; }
+#setu-app .settings-section .field + .row2 { margin-top: 16px; }
+#setu-app .toggle-row { font-size: 16px; min-height: 44px; }
+#setu-app .toggle { width: 51px; height: 31px; border-radius: 16px; }
+#setu-app .toggle.on { background: var(--mint); }
+#setu-app .thumb { width: 27px; height: 27px; top: 2px; left: 2px; }
+#setu-app .toggle.on .thumb { transform: translateX(20px); }
+#setu-app .settings-section .field select { padding-inline: 12px 6px; }
+#setu-app .items-list { border-width: 1px; }
+#setu-app .items-list .item-row { min-height: 48px; }
+#setu-app .items-list .item-name, #setu-app .hname, #setu-app .hval { font-size: 16px; }
+#setu-app .sec { padding: 16px; }
+#setu-app .grid { align-items: end; }
+#setu-app a.btn { text-decoration: none; }
+#setu-app .sec select {   /* drawn the same in every browser, with its own arrow */
+  -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, var(--label) 50%), linear-gradient(-45deg, transparent 50%, var(--label) 50%);
+  background-size: 6px 6px; background-position: right 18px center, right 12px center; background-repeat: no-repeat;
+}

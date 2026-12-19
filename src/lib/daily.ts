@@ -1,7 +1,7 @@
 // Day-to-day money maths: pay-period months, bills, the bank balance and today's allowance.
 // Ports the legacy app's rules (legacy.html: mKey, periodRange, commitments, billsFor, bankParts, dayAllow) so both
-// apps show the same figures for the same setu-v1 data. finance.ts is frozen (REG-10), so the corrected versions live
-// here. Pure: `today` (local YYYY-MM-DD), the FX rate and the pay estimate are passed in.
+// apps show the same figures for the same setu-v1 data. Every screen reads months, bills and the balance
+// from here; tests/parity.py compares them with legacy.html. Pure: `today` (local YYYY-MM-DD), the FX rate and the pay estimate are passed in.
 import type { AppState, Commitment, Credit, MonthData, Profile } from './types.ts';
 
 // ── Dates (local time; toISOString() would shift a day, or a month, during British Summer Time) ──
@@ -83,8 +83,12 @@ export function commitments(p: Profile): Commitment[] {
 /** A quarterly or yearly bill is only charged in some months, so it needs to know which. */
 export const needsMonth = (c: Commitment): boolean => c.every > 1 && !c.from;
 
-const applies = (s: AppState, c: Commitment, key: string) =>
-  !needsMonth(c) && (!c.from || key >= c.from) && mDiff(c.from || key, key) % c.every === 0 && !s.skip?.[key]?.[c.key];
+/** With no month known it counts every month, as in the legacy app, and Bills asks for the month. */
+const falls = (c: Commitment, key: string) => (!c.from || key >= c.from) && mDiff(c.from || key, key) % c.every === 0;
+const applies = (s: AppState, c: Commitment, key: string) => falls(c, key) && !s.skip?.[key]?.[c.key];
+/** Bills the user chose not to count this month, so they can be counted again. */
+export const skippedFor = (s: AppState, key: string): Commitment[] =>
+  s.profile ? commitments(s.profile).filter(c => falls(c, key) && !!s.skip?.[key]?.[c.key]) : [];
 
 export interface Bill extends Commitment { due: string; paid: boolean; amtGBP: number }
 type PayMap = Record<string, Record<string, { st: string; amt?: number }>>;

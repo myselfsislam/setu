@@ -1,0 +1,107 @@
+/* Tablet (768px+: icon rail, one column) and laptop/desktop (1024px+: side menu, multi-column screens that use the full
+   width). `#setu-app` in the selectors is deliberate: it out-ranks the views' own scoped styles. */
+
+@media (max-width: 767.98px) { #setu-app .wide-only { display: none; } }
+@media (max-width: 1023.98px) { #setu-app .fab .wide-only { display: none; } }
+
+@media (min-width: 768px) {
+  :root { --gutter: clamp(20px, 2.6vw, 48px); --gap: clamp(16px, 1.6vw, 28px); --content-max: 1760px; }
+
+  /* ── Shell ── */
+  #app > #setu-app {
+    display: grid; align-items: start;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  #setu-app > .nav-shell { grid-column: 1; grid-row: 1 / span 2; }
+  #setu-app > .app-bar { grid-column: 2; grid-row: 1; min-height: 76px; }
+  #setu-app > main { grid-column: 2; grid-row: 2; min-width: 0; max-width: none; margin: 0; padding: 4px var(--gutter) 40px; }
+  /* very wide monitors: content stays readable and centred */
+  #setu-app > :is(.app-bar, main) { padding-inline: max(var(--gutter), calc((100vw - var(--rail-w) - var(--content-max)) / 2)); }
+  #setu-app .app-bar h1 { font-size: 30px; }
+  #setu-app .month-pill { background: var(--card); border-radius: 14px; margin: 0; }
+  #setu-app .month-pill span { min-width: 84px; }
+  #setu-app .month-pill button:hover:not(:disabled) { background: var(--press); }
+  #setu-app .nav-space { display: none; }
+  #setu-app :is(button, a, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #setu-app .hero button:focus-visible { outline-color: var(--focus-on-hero); }
+
+  /* ── Columns ── */
+  #setu-app main > .col { min-width: 0; display: grid; gap: var(--gap); align-content: start; }
+  #setu-app main:is(.home, .spend, .bills, .wealth) { display: grid; gap: var(--gap); align-items: start; align-content: start; }
+  #setu-app .col > *, #setu-app .wealth .sec { margin: 0; min-width: 0; }
+  #setu-app .uk-days { width: 100%; }
+  #setu-app :is(.nudge-wrap, .log, .filter-row) { padding: 0; }
+  #setu-app .hero { padding: clamp(22px, 2vw, 32px); border-radius: 24px; }
+  #setu-app .hero :is(.balance-gbp, .big) { font-size: clamp(40px, 3.6vw, 60px); }
+  #setu-app :is(.hero-label, .hero-sub, .metric-label, .metric-inr, .hl) { font-size: 14px; color: var(--hero-soft-strong); }
+  #setu-app :is(.metric-val, .hv) { font-size: 18px; }
+  #setu-app :is(.summary, .summary-bar, .sec, .settings-section) { padding: 20px; }
+  #setu-app .filter-row { flex-wrap: wrap; overflow: visible; }
+  #setu-app .fchip:hover:not(.active) { background: var(--press); }
+  #setu-app .log .item-row:hover { background: color-mix(in srgb, var(--card) 96%, var(--ink)); }
+  #setu-app .day-group { margin-bottom: 12px; }
+  #setu-app .section-header { padding-top: 0; }
+  #setu-app .footer-note { text-align: left; padding: 0 4px; }
+  #setu-app .foot { padding: 0 4px; }
+  #setu-app .fab { right: max(var(--gutter), calc((100vw - var(--rail-w) - var(--content-max)) / 2)); bottom: 28px; border-radius: 18px; }
+  #setu-app main.spend { padding-bottom: 110px; }
+
+  /* Settings: cards flow into as many columns as fit */
+  #setu-app main.settings { display: block; columns: 340px; column-gap: var(--gap); }
+  #setu-app .settings > section { display: inline-block; width: 100%; vertical-align: top; break-inside: avoid; margin-bottom: var(--gap); }
+  #setu-app .settings-section .row2 { align-items: end; }
+  #setu-app .settings-section .field + .row2 { grid-template-columns: 1.4fr 1fr; }
+
+  /* Tablet Home: the side cards sit two by two */
+  #setu-app .home > .col-side { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+
+  /* ── Sheets become centred dialogs ── */
+  #setu-app :is(.sheet-backdrop, .backdrop) { z-index: var(--z-scrim); align-items: center; padding: 24px; background: var(--scrim); }
+  #setu-app .sheet {
+    max-width: var(--dialog-w); border-radius: 24px; padding: 24px; box-shadow: var(--shadow-dialog);
+    max-height: calc(100dvh - 48px); overflow-y: auto; animation: dialog-in .2s var(--ease-out);
+  }
+  @keyframes dialog-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+  #setu-app .sheet-handle { display: none; }
+  #setu-app .sheet-title { font-size: 20px; }
+  #setu-app .sheet .amt-wrap:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+  #setu-app .sheet .cat-label { margin-top: 14px; }
+  #setu-app .sheet :is(.acts, .sheet-actions) { justify-content: flex-end; }
+}
+
+/* A phone held sideways is wide but very short */
+@media (min-width: 768px) and (max-height: 480px) {
+  #setu-app .bottom-nav { padding-block: 4px; gap: 0; justify-content: space-between; height: 100%; }
+  #setu-app .nav-item { height: 52px; font-size: 10px; }
+  #setu-app > .app-bar { min-height: 52px; }
+}
+
+@media (min-width: 1024px) {
+  #app > #setu-app { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+  #setu-app > :is(.app-bar, main) { padding-inline: max(var(--gutter), calc((100vw - var(--nav-w) - var(--content-max)) / 2)); }
+  #setu-app .nav-item { height: 44px; font-size: 15px; }
+
+  #setu-app main.home { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); }
+  /* totals and filters stay in view on the left while the list scrolls */
+  #setu-app main:is(.spend, .bills) { grid-template-columns: minmax(290px, 1fr) minmax(0, 2fr); }
+  #setu-app :is(.spend, .bills) > .col-side { position: sticky; top: 80px; }
+  #setu-app main.wealth { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #setu-app .wealth > .projection { grid-column: 1 / -1; }
+
+  #setu-app .fab { width: auto; padding: 0 22px 0 18px; display: flex; align-items: center; gap: 8px; font-weight: 600; right: max(var(--gutter), calc((100vw - var(--nav-w) - var(--content-max)) / 2)); }
+  #setu-app .bills .sum-val { font-size: 17px; }
+  #setu-app .bills .sum-divider { margin-inline: 10px; }
+  #setu-app .tbl { min-width: 0; }
+  #setu-app .projection .scroll { max-height: 520px; }
+  #setu-app .projection .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #setu-app .projection .grid > .fld { grid-column: auto; }
+  #setu-app .projection .start-src { order: 1; }
+}
+
+@media (min-width: 1280px) {
+  #setu-app .bills > .col-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #setu-app .bills .section:only-of-type, #setu-app .bills .footer-note, #setu-app .bills .rem { grid-column: 1 / -1; }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: reduce) { #setu-app .sheet { animation: none; } }

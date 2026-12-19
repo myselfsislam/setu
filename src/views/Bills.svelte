@@ -1,16 +1,14 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth, activeTab } from '$lib/store';
-  import { billsFor, commitments, monthKey, needsMonth, togglePaid, type Bill } from '$lib/daily';
+  import { billsFor, commitments, monthKey, needsMonth, skippedFor, togglePaid, type Bill } from '$lib/daily';
   import { today } from '$lib/clock';
-  import MonthBar from '../components/MonthBar.svelte';
-  import { gbp, gbp2, inrCompact, mLabel } from '$lib/format';
+  import { gbp2, inrCompact, shortDate } from '$lib/format';
   import RemindersCard from '../components/RemindersCard.svelte';
 
   $: vm = $viewMonth ?? monthKey($appState, $today);
-  $: isCurrentMonth = vm === monthKey($appState, $today);
-
 
   $: bills = billsFor($appState, vm, $fxRate, $today);
+  $: skipped = skippedFor($appState, vm);
   $: noMonth = $appState.profile ? commitments($appState.profile).filter(needsMonth) : [];
   $: ukBills   = bills.filter(b => b.grp === 'uk');
   $: inBills   = bills.filter(b => b.grp === 'in');
@@ -22,18 +20,24 @@
 
   $: totalGBP   = bills.reduce((s, b) => s + b.amtGBP, 0);
   $: paidGBP    = bills.filter(b => b.paid).reduce((s, b) => s + b.amtGBP, 0);
-  $: pendingGBP = totalGBP - paidGBP;
-  $: allPaid    = bills.length > 0 && bills.every(b => b.paid);
+  $: unpaid = bills.filter(b => !b.paid).length;
+  $: sums = [
+    ['Total', totalGBP, '', inrCompact(totalGBP * $fxRate)],
+    ['Paid', paidGBP, 'paid', inrCompact(paidGBP * $fxRate)],
+    ['Pending', totalGBP - paidGBP, 'pending', `${unpaid} bill${unpaid === 1 ? '' : 's'}`],
+  ] as [string, number, string, string][];
+  $: allPaid    = bills.length > 0 && !unpaid;
+
+  function countAgain(key: string) {
+    appState.patch(s => { delete s.skip?.[vm]?.[key]; });
+  }
 
   function toggle(b: Bill) {
     appState.update(s => togglePaid(s, vm, b));
   }
 
-  function dueLabel(due: string, today: string): string {
-    if (due === today) return 'Due today';
-    if (due < today) return 'Was due ' + new Date(due + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-    return 'Due ' + new Date(due + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  }
+  const dueLabel = (due: string, today: string) =>
+    due === today ? 'Due today' : (due < today ? 'Was due ' : 'Due ') + shortDate(due);
 
   function everyLabel(every: number): string {
     return every === 3 ? 'quarterly' : every === 6 ? 'every 6 months' : every === 12 ? 'annual' : '';
@@ -42,17 +46,15 @@
 
 <main class="bills" id="main" tabindex="-1">
 
-  <!-- Month bar -->
-  <MonthBar />
 
+  <div class="col col-side">
   <!-- Summary header -->
   <div class="summary-bar">
     {#if bills.length === 0}
       <p class="no-bills">No bills set up yet. <button class="lnk" on:click={() => activeTab.set('settings')}>Add them in Settings →</button></p>
     {:else if allPaid}
       <div class="all-paid">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-             stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" stroke-width="2.5">
           <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>
           <path d="M9 12l2 2 4-4"/>
         </svg>
@@ -60,34 +62,28 @@
       </div>
     {:else}
       <div class="sum-row">
+        {#each sums as [label, v, c, sub], i}
+        {#if i}<div class="sum-divider"></div>{/if}
         <div class="sum-block">
-          <div class="sum-label">Total</div>
-          <div class="sum-val">{gbp2(totalGBP)}</div>
-          <div class="sum-sub">{inrCompact(totalGBP * $fxRate)}</div>
+          <div class="sum-label">{label}</div>
+          <div class="sum-val {c}">{gbp2(v)}</div>
+          <div class="sum-sub">{sub}</div>
         </div>
-        <div class="sum-divider"></div>
-        <div class="sum-block">
-          <div class="sum-label">Paid</div>
-          <div class="sum-val paid">{gbp2(paidGBP)}</div>
-          <div class="sum-sub">{inrCompact(paidGBP * $fxRate)}</div>
-        </div>
-        <div class="sum-divider"></div>
-        <div class="sum-block">
-          <div class="sum-label">Pending</div>
-          <div class="sum-val pending">{gbp2(pendingGBP)}</div>
-          <div class="sum-sub">{bills.filter(b => !b.paid).length} bill{bills.filter(b => !b.paid).length !== 1 ? 's' : ''}</div>
-        </div>
+        {/each}
       </div>
     {/if}
   </div>
 
   {#if noMonth.length}
   <p class="no-month" role="note" data-testid="bills-no-month">
-    <b>{noMonth.map(c => c.name).join(', ')}</b>: not counted yet, because Setu doesn’t know which month {noMonth.length > 1 ? 'they’re' : 'it’s'} taken.
+    <b>{noMonth.map(c => c.name).join(', ')}</b>: counted every month, because Setu doesn’t know which month {noMonth.length > 1 ? 'they’re' : 'it’s'} taken.
     <button class="lnk" on:click={() => activeTab.set('settings')}>Choose the month in Settings →</button>
   </p>
   {/if}
 
+  </div>
+
+  <div class="col col-main">
   {#each groups as g}
   {#if g.L.length}
   <div class="section">
@@ -123,8 +119,7 @@
             aria-label="{b.paid ? 'Mark as unpaid' : 'Mark as paid'}: {b.name}"
             aria-pressed={b.paid}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={b.paid ? 2.5 : 2}
-                 stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" stroke-width={b.paid ? 2.5 : 2}>
               <path d={b.paid ? 'M5 13l4 4L19 7' : 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18'}/>
             </svg>
           </button>
@@ -136,17 +131,22 @@
   {/if}
   {/each}
 
+  {#each skipped as b (b.key)}
+  <p class="footer-note">{b.name} is not counted this month. <button class="lnk" on:click={() => countAgain(b.key)}>Count it</button></p>
+  {/each}
+
   <!-- Footer note -->
   {#if bills.length > 0}
   <p class="footer-note">
-    Tap a bill to toggle paid / unpaid. <button class="lnk" on:click={() => activeTab.set('settings')}>Edit bills in Settings →</button>
+    Use the circle to mark a bill paid or unpaid. <button class="lnk" on:click={() => activeTab.set('settings')}>Edit bills in Settings →</button>
   </p>
   {/if}
 
   {#if $appState.profile}<RemindersCard />{/if}
+  </div>
 
   <!-- Spacer for bottom nav -->
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
 
 <style>
@@ -212,9 +212,10 @@
 
   .bill-info { flex: 1; min-width: 0; }
   .bill-name { display: block; font-size: 15px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bill-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); margin-top: 3px; }
+  .bill-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--faint); margin-top: 3px; }
 
   .freq-tag {
+    white-space: nowrap;
     background: var(--rule); color: var(--soft);
     padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;
   }

@@ -13,7 +13,7 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Segoe UI', sans-serif;
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -166,3 +166,7 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
 
 /* Skip-link target: view roots carry id="main" tabindex="-1"; programmatic focus draws no ring on the whole page. */
 #main:focus { outline: none; }
+
+/* Icons are line drawings. One rule here instead of the same five attributes on every <svg>; scoped styles still win. */
+svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+svg:not([stroke-width]) { stroke-width: 2; }

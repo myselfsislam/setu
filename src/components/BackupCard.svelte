@@ -2,6 +2,7 @@
   import { appState } from '$lib/store';
   import { parseBackup, hasData, describe, restore, download } from '$lib/backup';
   import type { AppState } from '$lib/types';
+  import SecHeader from './SecHeader.svelte';
 
   let pending: AppState | null = null;   // backup waiting for confirmation
   let error = '';
@@ -38,16 +39,8 @@
   }
 </script>
 
-<section class="card settings-section" id="backup" aria-labelledby="backup-h">
-  <div class="sec-header">
-    <div class="sec-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-      </svg>
-    </div>
-    <h2 id="backup-h">Backup and restore</h2>
-  </div>
+<section class="card settings-section" id="backup" aria-label="Backup and restore">
+  <SecHeader title="Backup and restore" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
 
   <p class="hint">Your data is saved only on this device. A backup file lets you move it to a new phone or browser, or get it back if it’s cleared.</p>
 
@@ -91,10 +84,6 @@
 
 <style>
   .settings-section { padding: 16px 18px; margin-bottom: 12px; }
-  .sec-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .sec-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--t-indigo); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .sec-icon svg { width: 16px; height: 16px; color: var(--indigo); }
-  .sec-header h2 { font-size: 15px; font-weight: 700; margin: 0; }
   .hint { font-size: 12.5px; color: var(--soft); line-height: 1.5; margin-bottom: 10px; }
   .hint.ok { color: var(--mint); font-weight: 500; }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }

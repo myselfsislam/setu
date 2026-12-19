@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { activeTab, appState, fxRate, refreshFx } from '$lib/store';
+  import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
   import SpendView from './views/Spend.svelte';
@@ -12,7 +13,18 @@
 
   let restoredMsg = false;
 
-  // Skip link: the active view root carries id="main" tabindex="-1".
+  // Each tab keeps its own scroll position, like a native app
+  const scrollPos: Record<string, number> = {};
+  let shownTab: string = $activeTab;
+  $: if ($activeTab !== shownTab) showTab($activeTab);
+  async function showTab(tab: string) {
+    scrollPos[shownTab] = window.scrollY;
+    shownTab = tab;
+    await tick();
+    window.scrollTo(0, scrollPos[tab] ?? 0);
+  }
+
+  // Skip link: every screen's root carries id="main" tabindex="-1"
   function focusMain(e: MouseEvent) {
     const m = document.getElementById('main');
     if (!m) return;
@@ -47,9 +59,8 @@
 
 <div id="setu-app">
   <a class="skip" href="#main" on:click={focusMain}>Skip to content</a>
-  <!-- Nav before the views (L-14). At 375 the bar is position:fixed, so DOM order is pixel-neutral. -->
   <BottomNav />
-
+  <AppBar />
   {#if $activeTab === 'home'}
     <HomeView />
   {:else if $activeTab === 'spend'}

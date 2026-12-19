@@ -1,0 +1,80 @@
+/* Phone layout: everything here applies below 768px only.
+   `#setu-app` in the selectors is deliberate: it out-ranks the views' own scoped styles. */
+
+@media (max-width: 767.98px) {
+  :root { --nav-h: 56px; }
+
+  /* ── Behave like an app, not a page ── */
+  body {
+    padding-top: 0;                      /* the app bar covers the status-bar area */
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+
+  #setu-app > main { max-width: none; padding-top: 4px; animation: view-in .16s ease-out; }
+  #setu-app > main.coming { padding: 32px 24px; }
+  @keyframes view-in { from { opacity: 0; } }   /* opacity only: a transform would move the fixed + button */
+
+  /* ── Tab bar ── */
+  #setu-app .bottom-nav {
+    background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-top: .5px solid var(--rule);
+    padding-inline: 4px;
+  }
+  #setu-app .nav-item { color: var(--label); font-size: 11px; gap: 2px; padding: 4px 0; }
+  #setu-app .nav-item svg { width: 24px; height: 24px; box-sizing: content-box; padding: 3px 14px; border-radius: 15px; transition: background .15s; }
+  #setu-app .nav-item.active { color: var(--accent); font-weight: 600; }
+  #setu-app .nav-item.active svg { stroke: var(--accent); background: var(--t-indigo); }
+
+  /* ── One gutter, flat cards ── */
+  #setu-app :is(.home, .spend, .bills) .col > :is(.hero, .card, .summary, .recon-wrap, .summary-bar, .section) { margin-inline: var(--gutter); }
+  #setu-app .uk-days { width: calc(100% - 2 * var(--gutter)); }
+  #setu-app .nudge-wrap { padding-inline: var(--gutter); }
+  #setu-app .wealth, #setu-app .settings { padding-inline: var(--gutter); }
+  #setu-app .hero { padding: 20px; }
+  #setu-app .metric-label { font-size: 13px; }
+  #setu-app .summary-bar { padding: 16px; }
+  #setu-app .sum-divider { margin-inline: 10px; }
+  #setu-app .bills .sum-val, #setu-app .sum-block:first-child:nth-last-child(5) ~ .sum-block .sum-val,
+  #setu-app .sum-block:first-child:nth-last-child(5) .sum-val { font-size: clamp(14px, 4.3vw, 18px); font-weight: 700; }
+
+  /* ── Lists: one grouped card with hairlines, instead of a card per row ── */
+  #setu-app .filter-row { padding-inline: var(--gutter); }
+  #setu-app .search-wrap, #setu-app .undo-bar { margin-inline: var(--gutter); }
+  #setu-app .log { padding-inline: var(--gutter); }
+  #setu-app .fab { right: var(--gutter); border-radius: 18px; }
+
+  /* ── Settings and Wealth forms ── */
+  #setu-app .tbl { min-width: 0; font-size: 13px; }
+  #setu-app .tbl :is(th, td) { padding-inline: 4px; }
+  #setu-app .sec input.pct { width: 50px; padding: 8px 6px; }
+  #setu-app .scroll { overscroll-behavior: contain; }
+
+  /* ── Bottom sheets: above the tab bar, above the keyboard, actions always in reach ── */
+  #setu-app :is(.sheet-backdrop, .backdrop) { z-index: 200; padding-bottom: var(--kb, 0px); }
+  #setu-app .sheet {
+    max-width: none; display: flow-root; border-radius: 20px 20px 0 0; padding: 8px var(--gutter) 0;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 24px - var(--kb, 0px));
+    overflow-y: auto; overscroll-behavior: contain;
+    animation: sheet-in .28s cubic-bezier(.2, .8, .2, 1);
+  }
+  @keyframes sheet-in { from { transform: translateY(100%); } }
+  #setu-app .sheet-handle { height: 5px; background: var(--faint); opacity: .5; }
+  #setu-app .sheet-title { font-size: 20px; margin-bottom: 14px; }
+  #setu-app .cat-label { margin-top: 14px; }
+  #setu-app .cat-chip { padding: 10px 14px; font-size: 14px; }
+  #setu-app .sheet :is(.acts, .sheet-actions) {
+    position: sticky; bottom: 0; margin-inline: calc(-1 * var(--gutter));
+    padding: 12px var(--gutter) calc(12px + max(0px, var(--safe-b) - var(--kb, 0px)));
+    background: var(--card); gap: 10px;
+  }
+  #setu-app .sheet :is(.acts, .sheet-actions) .btn { min-height: 50px; border-radius: 14px; font-size: 16px; margin: 0; }
+  #setu-app .sheet :is(.acts, .sheet-actions) .btn-primary { flex: 1; }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  #setu-app > main, #setu-app .sheet { animation: none; }
+}

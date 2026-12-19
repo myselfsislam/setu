@@ -32,10 +32,9 @@
   $: ukVal = ukH.reduce((t, h) => t + h.value, 0);
   $: ukPaid = ukH.reduce((t, h) => t + h.paid, 0);
   $: fx = $fxRate || 1;
-  $: totalGbp = ukVal + inVal / fx;
   $: gainGbp = (ukVal - ukPaid) + (inVal - inPaid) / fx;
   $: paidGbp = ukPaid + inPaid / fx;
-  // Every total shown comes from netWorth() (NW-4); same formula as totalGbp above (NW-3).
+  // Every total shown comes from netWorth() (NW-4); same formula as before: ukVal + inVal / fx (NW-3).
   $: nw = netWorth(H, fx);
   const today = londonToday(new Date());
 
@@ -150,63 +149,21 @@
 </script>
 
 <main class="wealth" id="main" tabindex="-1">
-  <header class="page-header">
-    <h1 class="page-title">Wealth</h1>
-    <div class="head-acts">
-      <button class="btn btn-primary btn-sm" type="button" on:click={() => openImport()}>Import from INDmoney</button>
-      <button class="btn btn-tonal btn-sm" type="button" on:click={() => openIsa()}>Add an ISA</button>
-    </div>
-  </header>
-
-  <div class="wg">
-  <div class="g-hero"><NetWorthHero {nw} fx={$fxMeta} {paidGbp} {gainGbp} /></div>
+  <div class="col col-main">
+  <NetWorthHero {nw} fx={$fxMeta} {paidGbp} {gainGbp} />
 
   {#if H.length === 0}
-  <section class="card sec g-empty">
+  <section class="card sec">
     <h2 class="sec-title">See everything you own, in £ and ₹</h2>
     <p class="muted">Import your INDmoney holdings and add your ISAs. It takes about five minutes.</p>
     <a href="/setu/legacy.html" class="btn btn-ghost btn-sm" target="_self">Add other investments →</a>
   </section>
   {/if}
 
-  <div class="wealth-side">
-    {#if H.length}<SourceBreakdown {nw} />{/if}
-    <IsaCard holdings={H} {today} onAdd={() => openIsa()} onEdit={openIsa} />
-  </div>
-
-  <div class="g-ind"><IndmoneyCard holdings={H} {fx} {today} onImport={() => openImport()} /></div>
-
-  {#if H.length}
-    {#each [{ t: grouped ? 'Other in India' : 'In India', L: grouped ? otherIn : inH, money: inrCompact, c: 'g-oin' },
-            { t: grouped ? 'Other in the UK' : 'In the UK', L: grouped ? otherUk : ukH, money: gbp, c: 'g-ouk' }] as grp}
-      {#if grp.L.length}
-      <section class="card sec {grp.c}">
-        <h2 class="sec-title">{grp.t}</h2>
-        <ul class="hlist">
-          {#each grp.L as h (h.id)}
-          <li>
-            <div class="min-w-0">
-              <div class="hname truncate">{h.name || typeOf(h)}</div>
-              <div class="htype">{typeOf(h)}</div>
-            </div>
-            <div class="hright">
-              <div class="hval">{grp.money(h.value)}</div>
-              {#if h.paid > 0}
-              <div class="hgain" class:neg={h.value < h.paid}>{gainTxt(h.value, h.paid, grp.money)}</div>
-              {/if}
-            </div>
-          </li>
-          {/each}
-        </ul>
-      </section>
-      {/if}
-    {/each}
-    <p class="foot g-foot">Values as last saved. Live fund prices refresh when you open the full app.
-      <a href="/setu/legacy.html" target="_self">Edit investments →</a></p>
-  {/if}
+  <IndmoneyCard holdings={H} {fx} {today} onImport={() => openImport()} />
 
   <!-- ===== Monthly investment split ===== -->
-  <section class="card sec g-split">
+  <section class="card sec">
     <h2 class="sec-title">Monthly investment split</h2>
     <p class="muted">Enter what you can invest this month. The table shows the amount for each fund.</p>
 
@@ -262,8 +219,44 @@
     <p class="note">Rounded to the nearest ₹100, with any remainder added to the Nifty 50 fund. Check each fund accepts NRI investors at checkout. This is a planning aid, not financial advice.</p>
   </section>
 
+  </div>
+
+  <div class="col col-side">
+  {#if H.length}<SourceBreakdown {nw} />{/if}
+  <IsaCard holdings={H} {today} onAdd={() => openIsa()} onEdit={openIsa} />
+  {#if H.length}
+    {#each [{ t: grouped ? 'Other in India' : 'In India', L: grouped ? otherIn : inH, money: inrCompact },
+            { t: grouped ? 'Other in the UK' : 'In the UK', L: grouped ? otherUk : ukH, money: gbp }] as grp}
+      {#if grp.L.length}
+      <section class="card sec">
+        <h2 class="sec-title">{grp.t}</h2>
+        <ul class="hlist">
+          {#each grp.L as h (h.id)}
+          <li>
+            <div class="min-w-0">
+              <div class="hname truncate">{h.name || typeOf(h)}</div>
+              <div class="htype">{typeOf(h)}</div>
+            </div>
+            <div class="hright">
+              <div class="hval">{grp.money(h.value)}</div>
+              {#if h.paid > 0}
+              <div class="hgain" class:neg={h.value < h.paid}>{gainTxt(h.value, h.paid, grp.money)}</div>
+              {/if}
+            </div>
+          </li>
+          {/each}
+        </ul>
+      </section>
+      {/if}
+    {/each}
+    <p class="foot">Values as last saved. Live fund prices refresh when you open the full app.
+      <a href="/setu/legacy.html" target="_self">Edit investments →</a></p>
+  {/if}
+
+  </div>
+
   <!-- ===== Projection ===== -->
-  <section class="card sec g-corpus">
+  <section class="card sec projection">
     <h2 class="sec-title">Month-by-month corpus</h2>
     <p class="muted">Projects only the four India funds, using the amounts above, starting from your India investments.</p>
     <div class="grid">
@@ -304,9 +297,7 @@
     <p class="note">After tax assumes you sell everything that month as an Indian resident: 12.5% on gains above ₹1.25L. UK tax is not included. Returns are not guaranteed.</p>
   </section>
 
-  </div>
-
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
 
 {#if sheet}
@@ -318,8 +309,6 @@
 
 <style>
   .wealth { flex: 1; max-width: 560px; margin: 0 auto; width: 100%; padding: 0 12px; }
-  .page-header { padding: 20px 4px 10px; }
-  .page-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 
   .sec { padding: 16px 18px; margin-bottom: 12px; }
   .sec-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
@@ -372,33 +361,4 @@
   .sec .chk input { width: auto; margin-top: 3px; }
 
   @media (max-width: 360px) { .grid { grid-template-columns: 1fr; } }
-
-  /* ── Desktop (design-system §4.3 Wealth). Nothing above this line changed for <768 except the moved hero CSS. ── */
-  .head-acts { display: none; }
-  .wg, .wealth-side { display: contents; }
-  @media (min-width: 768px) {
-    .page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .head-acts { display: flex; gap: 8px; }
-  }
-  @media (min-width: 1024px) {
-    .wealth { max-width: var(--page-max); padding: var(--s-8) clamp(24px, 3vw, 40px) var(--s-10); }
-    .page-header { padding: 0 0 var(--s-6); }
-    .page-title { font-size: var(--fs-title-d); }
-    .wg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
-    .wg > * { min-width: 0; margin-bottom: 0; }
-    .wealth-side { display: flex; flex-direction: column; gap: 16px; grid-column: 8 / 13; grid-row: 2 / span 3; }
-    .g-hero { grid-column: 1 / -1; grid-row: 1; }
-    .g-empty, .g-ind { grid-column: 1 / 8; }
-    .g-oin, .g-split { grid-column: 1 / 7; }
-    .g-ouk, .g-corpus { grid-column: 7 / 13; }
-    .g-foot { grid-column: 1 / -1; margin: 0; }
-    .sec { padding: 24px; }
-    .sec-title { font-size: var(--fs-h2-d); }
-  }
-  @media (min-width: 1280px) {
-    .wg { gap: var(--gap-d); }
-    .wealth-side { grid-column: 9 / 13; grid-row: 1 / span 3; }
-    .g-hero { grid-column: 1 / 9; }
-    .g-empty, .g-ind { grid-column: 1 / 9; }
-  }
 </style>

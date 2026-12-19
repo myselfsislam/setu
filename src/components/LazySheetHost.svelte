@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { loadSheet, probeDeploy, sheetFailure } from '$lib/lazy';
   import { focusTrap } from '$lib/actions/focusTrap';
+  import { bottomSheet } from '$lib/actions/bottomSheet';
   import type { SheetKind, SheetLoadState, SheetPayload, SheetResult } from '$lib/types';
 
   export let kind: SheetKind;
@@ -34,7 +35,7 @@
   const titleId = 'sheet-title-' + kind;
 </script>
 
-<div class="sheet-backdrop" role="presentation" on:click|self={cancel}>
+<div class="sheet-backdrop" use:bottomSheet={cancel} role="presentation" on:click|self={cancel}>
   <div class="sheet" class:side={kind === 'import'} role="dialog" aria-modal="true" aria-labelledby={titleId}
        aria-busy={busy} use:focusTrap={{ onEscape: cancel }}>
     <div class="sheet-handle" aria-hidden="true"></div>

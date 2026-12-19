@@ -142,7 +142,7 @@ try {
     }
   }
   await flagged.getByRole('tab', { name: 'Bills' }).click();
-  assert.match(await flagged.getByTestId('bills-no-month').textContent(), /Boiler: not counted yet/);
+  assert.match(await flagged.getByTestId('bills-no-month').textContent(), /Boiler: counted every month/);
   const empty = await open({ v: 1, profile: null, checks: {}, items: [], cats: null });
   await empty.goto(BASE);
   await empty.getByText('Already use Setu?').waitFor();

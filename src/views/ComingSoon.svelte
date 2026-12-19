@@ -3,14 +3,14 @@
   export let description: string;
 </script>
 
-<div class="coming" id="main" tabindex="-1">
+<main class="coming" id="main" tabindex="-1">
   <div class="coming-inner">
     <div class="coming-icon">🛠️</div>
     <h2 class="coming-title">{title}</h2>
     <p class="coming-desc">{description}</p>
     <a href="/setu/legacy.html" class="btn btn-primary">Use current version →</a>
   </div>
-</div>
+</main>
 
 <style>
   .coming {

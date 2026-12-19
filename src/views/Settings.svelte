@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { bottomSheet } from '$lib/actions/bottomSheet';
   import { appState, fxRate } from '$lib/store';
-  import { takeHome } from '$lib/finance';
+  import { takeHome, isScot, indiaItemsOf, setIndiaTotal } from '$lib/finance';
   import { gbp, mLabel } from '$lib/format';
   import { dueIn, monthKey, shiftKey } from '$lib/daily';
   import { today } from '$lib/clock';
@@ -32,7 +33,7 @@
     salary     = String(p.salary  ?? '');
     payday     = String(p.payday  ?? 25);
     pension    = String(p.pension ?? '');
-    scot       = p.scot           ?? false;
+    scot       = isScot(p);
     rent       = String(p.rent    ?? '');
     rentDay    = String(p.rentDay ?? 1);
     // Legacy migration: old profiles had p.bills (number) with no ukItems array.
@@ -45,31 +46,36 @@
       ukItems = [];
     }
     everyday   = String(p.everyday ?? '');
-    // Legacy migration: old profiles used p.india before p.indiaOther existed.
-    indiaOther = String(p.indiaOther ?? (p as any).india ?? '');
+    const inTotal = indiaItemsOf(p).filter(x => x.kind !== 'invest').reduce((t, x) => t + (+x.amt || 0), 0);
+    indiaOther = inTotal ? String(inTotal) : '';
     name       = p.name  ?? '';
     moved      = p.moved ?? '';
     loaded = true;
   }
 
-  // Live take-home preview
+  // Live take-home preview. A cleared number field gives null, not ''
+  const noPension = (v: string | null) => v == null || v === '';
   $: salNum = parseFloat(salary)  || 0;
-  $: penNum = parseFloat(pension) || 5;
+  $: penNum = noPension(pension) ? 5 : parseFloat(pension) || 0;
   $: th = salNum > 0 ? takeHome(salNum, penNum, scot) : null;
 
   // ---- Persist ----
+  // First visit: there is no profile yet. Make one as soon as something is entered, not when an empty field is left.
+  const entered = () => [salary, pension, rent, everyday, indiaOther, name.trim(), moved].some(v => v != null && v !== '') || scot || ukItems.length > 0;
   let toast = '';
   function save() {
+    if (!$appState.profile && !entered()) return;
     appState.patch(s => {
-      if (!s.profile) return;
+      s.profile ??= {};
       s.profile.salary     = parseFloat(salary)     || 0;
       s.profile.payday     = parseInt(payday)        || 25;
-      s.profile.pension    = pension === '' ? '' : (parseFloat(pension) || 5);
+      s.profile.pension    = noPension(pension) ? '' : (parseFloat(pension) || 0);
       s.profile.scot       = scot;
       s.profile.rent       = parseFloat(rent)        || 0;
       s.profile.rentDay    = parseInt(rentDay)        || 1;
       s.profile.everyday   = parseFloat(everyday)    || 0;
       const indiaVal = parseFloat(indiaOther) || 0;
+      setIndiaTotal(s.profile, indiaVal);   // reads the old totals, so it comes before they change
       s.profile.indiaOther = indiaVal;
       (s.profile as any).india = indiaVal; // keep legacy field in sync
       s.profile.name       = name.trim();
@@ -161,7 +167,6 @@
 
 <main class="settings" id="main" tabindex="-1">
   <div class="page-header">
-    <h1 class="page-title">Settings</h1>
     {#if toast}<span class="save-toast">{toast}</span>{/if}
   </div>
 
@@ -179,7 +184,7 @@
                placeholder="55 000" on:blur={save} />
       </div>
       {#if th}
-      <span class="hint">≈ {gbp(th.month)}/month take-home{pension !== '' ? '' : ' (est. 5% pension)'}</span>
+      <span class="hint">≈ {gbp(th.month)}/month take-home{!noPension(pension) ? '' : ' (est. 5% pension)'}</span>
       {/if}
     </div>
 
@@ -252,8 +257,7 @@
         <span class="item-right">
           <span class="item-amt">£{(+item.amt).toFixed(2)}</span>
           <span class="item-freq">{item.every === 1 ? '/mo' : item.every === 3 ? '/qtr' : item.every === 6 ? '/6mo' : '/yr'}</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" class="chev" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="chev" aria-hidden="true">
             <path d="M9 18l6-6-6-6"/>
           </svg>
         </span>
@@ -265,8 +269,7 @@
     {/if}
 
     <button class="add-btn" on:click={openAddItem}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true">
         <path d="M12 5v14M5 12h14"/>
       </svg>
       Add a bill
@@ -337,12 +340,12 @@
     </a>
   </section>
 
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
 
 <!-- ======= BILL EDIT SHEET ======= -->
 {#if editingItem}
-<div class="backdrop" on:click|self={() => editingItem = null} role="presentation">
+<div class="backdrop" use:bottomSheet={() => editingItem = null} on:click|self={() => editingItem = null} role="presentation">
   <div class="sheet" role="dialog" aria-modal="true"
        aria-label={isNewItem ? 'Add a bill' : 'Edit ' + editName}>
     <div class="sheet-handle"></div>
@@ -426,12 +429,6 @@
     align-items: center;
     justify-content: space-between;
     padding: 20px 0 10px;
-  }
-  .page-title {
-    font-size: 22px;
-    font-weight: 800;
-    color: var(--ink);
-    letter-spacing: -.02em;
   }
   .save-toast {
     font-size: 13px;

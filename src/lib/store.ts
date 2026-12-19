@@ -1,7 +1,8 @@
-import { writable, derived } from 'svelte/store';
+import { writable } from 'svelte/store';
 import type { AppState, CommitResult, FxMeta, Holding, Tab, UndoResult, UndoToken } from './types';
 import { approxStorageBytes as approxBytes, createStateCore, syncEnabled as hasSync, type StorageLike } from './storeModel';
 import { DEFAULT_GBP_INR, FX_KEY, pickGbpInr, readCache } from './fx';
+import { upgrade } from './upgrade';
 import { fxSane } from './safety';
 import { log } from './log';
 
@@ -17,6 +18,13 @@ function memoryStorage(): StorageLike {
 }
 const ls: StorageLike = (() => { try { return localStorage; } catch { return memoryStorage(); } })();
 const core = createStateCore<AppState>(ls, fresh);
+/** Data last saved by older versions is brought up to date when it is read, as the old app does. */
+function upgradeSaved() {
+  const s = core.state;
+  if (!Array.isArray(s.items)) s.items = [];
+  if (upgrade(s)) core.looseWrite(s);
+}
+upgradeSaved();
 
 /** In memory, never persisted. Bumped by every write (patch, update, tryUpdate, commitUndoable, undo) and every reload. */
 export const revision = writable<number>(core.revision);
@@ -44,6 +52,7 @@ function createAppStore() {
     },
     reload() {
       core.reload();
+      upgradeSaved();
       sync();
     },
     /** New flows: memory changes only after storage accepted the write. */
@@ -78,9 +87,14 @@ export const syncEnabled = (): boolean => hasSync(ls);
 /** Q6: approximate bytes used; copy must say "about". */
 export const approxStorageBytes = (): number => approxBytes(ls);
 
-// FX: cache chain at start-up (today's cache -> last cache with its date -> 129 default), SEC-D5 band.
+// FX: cache chain at start-up (today's cache -> last cache with its date, ours or the old app's -> 129 default), SEC-D5 band.
 const todayIso = () => new Date().toISOString().slice(0, 10);
-const startFx = pickGbpInr(readCache(ls, FX_KEY), todayIso());
+function savedFx() {
+  const mine = readCache(ls, FX_KEY), old = core.state.fxRate;
+  const theirs = old && fxSane('gbpInr', old.rate) ? { rate: old.rate as number, at: String(old.at ?? '').slice(0, 10) } : null;
+  return theirs && (!mine || theirs.at > mine.at) ? theirs : mine;
+}
+const startFx = pickGbpInr(savedFx(), todayIso());
 export const fxMeta = writable<FxMeta>(startFx);
 export const fxRate = writable<number>(startFx.rate || DEFAULT_GBP_INR);
 
@@ -107,9 +121,6 @@ export const activeTab = writable<Tab>('home');
 
 // View month (null = current)
 export const viewMonth = writable<string | null>(null);
-
-// Dismissed nudge IDs — stored in appState.dismissedNudges
-export const dismissedNudges = derived(appState, $s => new Set($s.dismissedNudges ?? []));
 
 export function dismissNudge(id: string) {
   appState.patch(s => {

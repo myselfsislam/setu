@@ -9,7 +9,7 @@ const fail = [];
 const html = readFileSync('dist/index.html', 'utf8');
 const head = /<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? '';
 const first = /^\s*(<[^>]+>)/.exec(head)?.[1] ?? '';
-const attr = (tag, n) => new RegExp(`${n}="([^"]*)"`, 'i').exec(tag)?.[1];
+const attr = (tag, n) => new RegExp(`${n}="([^"]*)"`, 'i').exec(tag)?.[1].replace(/&#39;/g, "'");   // Vite may write quotes as &#39;; browsers read both the same
 if (!/^<meta\b/i.test(first) || attr(first, 'http-equiv') !== 'Content-Security-Policy') fail.push(`first <head> child is not the CSP meta: ${first.slice(0, 80)}`);
 else if (attr(first, 'content') !== CSP) fail.push('CSP content differs from scripts/csp.mjs');
 if (!/<meta[^>]+name="referrer"[^>]+content="no-referrer"/i.test(head)) fail.push('missing <meta name="referrer" content="no-referrer">');

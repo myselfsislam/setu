@@ -2,7 +2,6 @@
   import { appState, fxRate, viewMonth } from '$lib/store';
   import { addDays, monthKey } from '$lib/daily';
   import { today } from '$lib/clock';
-  import MonthBar from '../components/MonthBar.svelte';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv } from '$lib/categories';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
@@ -114,9 +113,8 @@
 
 <main class="spend" id="main" tabindex="-1">
 
-  <!-- Month bar -->
-  <MonthBar />
 
+  <div class="col col-side">
   <!-- Summary card -->
   <div class="summary card">
     <div class="sum-row">
@@ -172,8 +170,7 @@
 
   <!-- Search -->
   <div class="search-wrap">
-    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.4-4.4"/>
     </svg>
     <input
@@ -185,14 +182,16 @@
     />
     {#if searchQ}
     <button class="search-clear" on:click={() => searchQ = ''} aria-label="Clear search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24">
         <path d="M18 6L6 18M6 6l12 12"/>
       </svg>
     </button>
     {/if}
   </div>
 
+  </div>
+
+  <div class="col col-main">
   <!-- Undo banner -->
   {#if lastAdded}
   <div class="undo-bar">
@@ -204,8 +203,7 @@
   <!-- Log list -->
   {#if grouped.length === 0}
   <div class="empty">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
       <path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>
     </svg>
     <p>{searchQ || filterCat ? 'No items match your filter' : 'Nothing logged in ' + mLabel(vm) + ' yet'}</p>
@@ -229,8 +227,7 @@
         aria-label="{item.note ?? c?.label ?? 'Item'} {gbp2(item.amt)}"
       >
         <span class="item-av" style="--cc:{catColor(item.cat)}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             {@html catIcon(item.cat)}
           </svg>
         </span>
@@ -251,15 +248,17 @@
   </div>
   {/if}
 
+  </div>
+
   <!-- Spacer for FAB + nav -->
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 80px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 80px)"></div>
 
   <!-- FAB -->
   <button class="fab" on:click={openAdd} aria-label="Add spending">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-         stroke-linecap="round" stroke-linejoin="round">
+    <svg viewBox="0 0 24 24" stroke-width="2.5">
       <path d="M12 5v14M5 12h14"/>
     </svg>
+    <span class="wide-only" aria-hidden="true">Log spending</span>
   </button>
 
 </main>

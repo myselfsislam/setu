@@ -5,8 +5,7 @@
 
 <div class="sec-header">
   <div class="sec-icon">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path {d} /></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path {d} /></svg>
   </div>
   <h2>{title}</h2>
 </div>

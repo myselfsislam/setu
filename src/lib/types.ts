@@ -18,14 +18,16 @@ export interface Profile {
   goalHome?: { amount?: number; year?: number; pct?: number };
   goalRetire?: { amount?: number; year?: number };
   ukDebts?: UKDebt[];
-  debts?: Record<string, { name?: string; bal?: number; emi?: number; src?: 'uk' | 'in' }>;
+  bills?: number;         // UK bills as one monthly total (older set-ups)
+  plBal?: number;
+  rentFrom?: string;      // YYYY-MM
+  debts?: Record<string, { name?: string; bal?: number; emi?: number; src?: 'uk' | 'in'; day?: number; from?: string }>;
   indiaItems?: IndiaItem[];
   ukItems?: UKItem[];
   autoPaid?: boolean;
   rentDay?: number;    // day of month rent is due
   everyday?: number;   // monthly spending budget GBP
   moved?: string;      // ISO date moved to UK
-  rentFrom?: string;   // legacy: YYYY-MM rent starts (read by finance.ts)
   startDate?: string;  // legacy: tracking start date (read by Spend.svelte)
 }
 
@@ -44,10 +46,9 @@ export interface IndiaItem {
   name: string;
   amt: number;    // INR
   kind: string;
-  src: 'uk' | 'in';
-  every: 'month' | 'quarter' | 'year';
+  src?: 'uk' | 'in';  // missing = paid from UK pay
+  day?: number;
   from?: string;  // YYYY-MM
-  day?: number;   // legacy: due day (read by finance.ts)
 }
 
 export interface UKItem {
@@ -67,12 +68,13 @@ export interface SpendItem {
   amt: number;
   note?: string;
   created?: number;
+  rid?: string;   // logged from this repeating cost
 }
 
 export interface MonthData {
   salary?: number;  // actual salary received that month
   carry?: number;   // carried from previous month
-  paidOn?: string;  // legacy: the day salary really arrived; the month starts then
+  paidOn?: string;  // the day salary really arrived (YYYY-MM-DD); the month starts then
 }
 
 /** Other money in (refund, transfer, bonus), recorded in the legacy app. */
@@ -84,9 +86,8 @@ export interface Commitment {
 }
 
 export interface BillPayment {
-  key: string;
-  status: 'paid' | 'unpaid' | 'skipped';
-  amt?: number;
+  st: string;     // 'paid' or 'unpaid'
+  amt?: number;   // what was really paid, in the bill's currency
 }
 
 export interface AutopilotRec {
@@ -104,11 +105,14 @@ export interface AppState {
   checks: Record<string, boolean>;
   items: SpendItem[];
   cats: null | Record<string, number>;   // category budgets override
-  pay?: Record<string, BillPayment>;    // bill payment state per month
+  pay?: Record<string, Record<string, BillPayment>>;   // month → bill key → what the person marked
   months?: Record<string, MonthData>;
   bankAdj?: Record<string, number>;
+  skip?: Record<string, Record<string, unknown>>;   // month → bills not counted in it
   credits?: Credit[];
-  skip?: Record<string, Record<string, number>>; // legacy: bills skipped, per month
+  recur?: { id: string; name?: string; amt: number; day?: number }[];   // retired: upgrade() turns them into bills
+  startDate?: string;
+  fxRate?: { rate?: number; at?: string };   // last exchange rate the old app fetched
   dismissedDupes?: string[];
   dismissedNudges?: string[];
   installSeen?: boolean;
@@ -120,7 +124,6 @@ export interface AppState {
   lock?: boolean;
   lastBackup?: number;     // ms timestamp of last backup download
   remind?: boolean;
-  startDate?: string;      // legacy top-level tracking start (read by Spend.svelte)
 }
 
 // Legacy ILR trip shape: out = day left the UK, back = day returned (open if absent)

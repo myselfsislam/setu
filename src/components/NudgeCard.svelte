@@ -24,8 +24,7 @@
 
 <article class="nudge tone-{nudge.tone}" role="status">
   <div class="nudge-icon" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-         stroke-linecap="round" stroke-linejoin="round">
+    <svg viewBox="0 0 24 24">
       <path d={ICONS[nudge.icon] ?? ICONS.chart} />
     </svg>
   </div>
@@ -36,7 +35,7 @@
     <div class="nudge-actions">
       <button class="nudge-cta" on:click={handleCTA}>{nudge.cta}</button>
       <button class="nudge-dismiss" on:click={() => dispatch('dismiss', nudge.id)} aria-label="Dismiss">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <svg viewBox="0 0 24 24">
           <path d="M18 6L6 18M6 6l12 12" />
         </svg>
       </button>

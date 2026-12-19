@@ -1,13 +1,14 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth, dismissNudge } from '$lib/store';
-  import { computeNudges, takeHome, ukTime } from '$lib/finance';
+  import { takeHome, isScot, ukTime } from '$lib/finance';
   import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
+  import { computeNudges } from '$lib/nudges';
   import { cats } from '$lib/categories';
   import { today } from '$lib/clock';
-  import MonthBar from '../components/MonthBar.svelte';
   import { activeTab } from '$lib/store';
-  import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
+  import { gbp, gbp2, inrCompact, shortDate } from '$lib/format';
   import TodayCard from '../components/TodayCard.svelte';
+  import Overview from '../components/Overview.svelte';
   import NudgeCard from '../components/NudgeCard.svelte';
 
   // Reactive: current month key
@@ -16,7 +17,7 @@
   // Reactive: computed bank state
   $: P = $appState.profile;
   // Blank pension means 5%, as Settings says
-  $: estPay = P?.salary ? takeHome(P.salary, P.pension === '' || P.pension == null ? 5 : Number(P.pension) || 0, P.scot).month : 0;
+  $: estPay = P?.salary ? takeHome(P.salary, P.pension === '' || P.pension == null ? 5 : Number(P.pension) || 0, isScot(P)).month : 0;
   $: B = balance($appState, vm, $fxRate, $today, estPay);
   $: budget = cats($appState).reduce((t, c) => t + (+c.budget || 0), 0);
   $: T = todayStats($appState, $today, budget);
@@ -47,15 +48,11 @@
   const clearAdj = () => appState.update(s => matchBank(s, vm, 0, null));
 
   // Reactive: nudges (only show first undismissed)
-  $: allNudges = computeNudges($appState, vm, $fxRate);
-  $: dismissed = new Set($appState.dismissedNudges ?? []);
-  $: nudges = allNudges.filter(n => !dismissed.has(n.id));
+  $: nudges = computeNudges($appState, B, $fxRate);
   $: activeNudge = nudges[0] ?? null;
 
   // Reconciliation expand state
-  let reconOpen = false;
-
-  // Month navigation
+  let reconOpen = !!$appState.profile && window.matchMedia('(min-width: 1024px)').matches;   // open where there is room
 
   $: isCurrentMonth = vm === monthKey($appState, $today);
 
@@ -89,9 +86,8 @@
 
 <main class="home" id="main" tabindex="-1">
 
-  <!-- Month navigation bar -->
-  <MonthBar />
 
+  <div class="col col-main">
   <!-- Hero card -->
   <div class="hero">
     <div class="hero-label">In your bank now</div>
@@ -149,8 +145,7 @@
     <!-- Reconciliation toggle -->
     <button class="recon-toggle" on:click={() => reconOpen = !reconOpen}>
       {isCurrentMonth ? 'Doesn’t match your bank?' : 'How is this worked out?'}
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-           stroke-linecap="round" stroke-linejoin="round"
+      <svg viewBox="0 0 24 24"
            style="transform: rotate({reconOpen ? 180 : 0}deg); transition: transform .2s">
         <path d="M6 9l6 6 6-6" />
       </svg>
@@ -192,6 +187,12 @@
   {#if isCurrentMonth && !isEmpty}
   <TodayCard {T} {budget} ownBudget={!!$appState.cats || !!P?.everyday} />
   {/if}
+  <Overview card="spend" />
+  </div>
+
+  <div class="col col-side">
+  <Overview card="bills" />
+  <Overview card="wealth" />
 
   <!-- Time in the UK -->
   {#if UT}
@@ -246,12 +247,14 @@
       <p class="setup-title">Set up takes 3 minutes</p>
       <p class="setup-sub">Add your salary to see your real numbers.</p>
     </div>
-    <a href="/setu/legacy.html" class="btn btn-primary btn-sm" target="_self">Set up</a>
+    <button class="btn btn-primary btn-sm" on:click={() => activeTab.set('settings')}>Set up</button>
   </div>
   {/if}
 
+  </div>
+
   <!-- Spacer for bottom nav -->
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 16px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 16px)"></div>
 </main>
 
 <style>

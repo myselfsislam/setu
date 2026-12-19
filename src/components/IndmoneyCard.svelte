@@ -48,11 +48,11 @@
         {#each groups as g (g.ac)}
           {@const o = isOpen(g.ac, open, startOpen)}
           <tbody>
-            <tr class="grp"><th scope="rowgroup" colspan="5">
+            <tr class="grp"><th scope="rowgroup">
               <button type="button" aria-expanded={o} on:click={() => (open = { ...open, [g.ac]: !o })}>
-                <span class="chev" class:up={o} aria-hidden="true">▾</span>{g.label} ({g.L.length})<span class="gs">{inrCompact(g.sum)}</span>
+                <span class="chev" class:up={o} aria-hidden="true">▾</span>{g.label} ({g.L.length})
               </button>
-            </th></tr>
+            </th><td class="c-inv"></td><td class="c-units"></td><td>{inrCompact(g.sum)}</td><td></td></tr>
             {#each g.L as h (h.id)}
               {@const p = pct(h)}
               <tr hidden={!o}>
@@ -82,21 +82,21 @@
   .tw { container-type: inline-size; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
   thead th { font-size: var(--fs-meta); font-weight: 500; color: var(--text-2); text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
-  thead th:first-child { text-align: left; width: 55%; }
-  td { text-align: right; padding: 8px 4px; border-bottom: 1px solid var(--rule); }
+  thead th:first-child { text-align: left; width: 50%; }
+  td { text-align: right; white-space: nowrap; padding: 8px 4px; border-bottom: 1px solid var(--rule); }
   th[scope='row'] { text-align: left; font-weight: 600; padding: 8px 4px; border-bottom: 1px solid var(--rule); overflow: hidden; }
   .n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .u { display: block; font-weight: 400; font-size: 12px; color: var(--text-2); }
-  .grp th { background: var(--row-group); padding: 0; }
+  .grp :is(th, td) { background: var(--row-group); font-weight: 600; }
+  .grp th { padding: 0; }
   .grp button { display: flex; width: 100%; align-items: center; gap: 6px; padding: 8px 4px; font-weight: 600; font-size: 13px; text-align: left; }
   .grp button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .gs { margin-left: auto; }
   .chev { display: inline-block; transition: transform var(--dur-2) var(--ease-std); transform: rotate(-90deg); }
   .chev.up { transform: none; }
   .pos { color: var(--pos-ink); }
   .neg { color: var(--neg-ink); }
   .c-inv, .c-units, .amt { display: none; }
-  @container (min-width: 420px) { .amt { display: inline; } }
+  @container (min-width: 420px) { .amt { display: block; } }
   @container (min-width: 520px) { .c-inv { display: table-cell; } thead th:first-child { width: 40%; } }
   @container (min-width: 680px) { .c-units { display: table-cell; } .u { display: none; } }
   @media (min-width: 768px) { table { font-size: var(--fs-table); } }
