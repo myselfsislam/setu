@@ -1,10 +1,13 @@
 /* Setu service worker: works offline, keeps the app fast. Bump VERSION on every release. */
-const VERSION = 'setu-v82-2026-12-19-safe-data';
+const VERSION = 'setu-v83-2026-12-19-fresh-page';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2', './icons/setu-192.png', './icons/setu-512.png', './icons/apple-touch-icon.png'];
+
+// Pages may be reused for 10 minutes by the browser (GitHub Pages says so). Always ask if there is a newer one.
+const NEWEST = { cache: 'no-cache' };
 
 self.addEventListener('install', e => {
   // The app's script and styles have a new name in each build, so read them from the page: one visit is enough to open offline.
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, NEWEST)))
     .then(() => c.match('./index.html')).then(r => r.text())
     .then(t => c.addAll([...t.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(m => m[1]))))
     .then(() => self.skipWaiting()));
@@ -29,7 +32,7 @@ self.addEventListener('fetch', e => {
     // Each page is cached under its own address (app and guides), so the app is never replaced by a guide.
     const isApp = /\/(index\.html)?$/.test(url.pathname);
     const key = isApp ? './index.html' : url.pathname;
-    e.respondWith(fetch(req).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; })
+    e.respondWith(fetch(req, NEWEST).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; })
       .catch(() => caches.match(key).then(hit => hit || caches.match('./index.html'))));
     return;
   }

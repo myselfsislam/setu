@@ -16,7 +16,7 @@ const listOk = (x: unknown) => x == null || (Array.isArray(x) && x.every(isObj))
 export function parseBackup(text: string): AppState {
   const o = safeJsonParse(text.replace(/^\uFEFF/, '').trim()) as AppState, p = o?.profile;
   if (o?.v !== 1 || !isObj(p) || ![o.items, o.holdings, o.credits, o.recur, o.cats, p!.ukItems, p!.indiaItems, p!.ukDebts].every(listOk)
-    || !(o.items ?? []).every(x => /^\d{4}-\d\d-\d\d$/.test(x.date))) throw new Error('not a Setu backup');
+    || !Array.isArray(o.dismissedNudges ?? []) || !(o.items ?? []).every(x => /^\d{4}-\d\d-\d\d$/.test(x.date))) throw new Error('not a Setu backup');
   return o;
 }
 
@@ -37,14 +37,15 @@ const dropCopy = (ls: Store) => { ls.removeItem(BEFORE_KEY); ls.removeItem(AT_KE
 /**
  * Replace this device's data with the backup, then reload so every view reads it. The data it replaces is kept for
  * 7 days so a mistaken restore can be undone. False if there's no room: nothing has changed then.
+ * `recovering`: the app couldn't open the current data, so it never replaces a copy kept earlier.
  */
-export function restore(next: AppState, store?: Store): boolean {
+export function restore(next: AppState, store?: Store, recovering = false): boolean {
   let ls: Store;
   try { ls = store ?? localStorage; } catch { return false; }   // the browser blocks storage
   const cur = ls.getItem(STORAGE_KEY), old = cur && readState<AppState>(cur), at = Date.now();
   const had = [ls.getItem(BEFORE_KEY), ls.getItem(AT_KEY)];
   try {
-    if (old && hasData(old)) ls.setItem(BEFORE_KEY, cur);   // unreadable data never replaces a good copy
+    if (old && hasData(old) && !(recovering && had[0])) ls.setItem(BEFORE_KEY, cur);   // unreadable data never replaces a good copy
     delete next.restoredAt;
     if (ls.getItem(BEFORE_KEY)) { ls.setItem(AT_KEY, String(at)); next.restoredAt = at; }
     ls.setItem(STORAGE_KEY, JSON.stringify(next));

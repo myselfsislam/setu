@@ -17,7 +17,7 @@
   $: deviceHasData = !recovering && hasData($appState);
 
   function doRestore() {
-    if (!pending || !restore(pending)) { pending = null; error = 'Couldn’t save that on this device: storage is full or blocked. Nothing has changed.'; return; }
+    if (!pending || !restore(pending, undefined, recovering)) { pending = null; error = 'Couldn’t save that on this device: storage is full or blocked. Nothing has changed.'; return; }
     try { sessionStorage.setItem(RESTORED_FLAG, '1'); } catch {}
     location.reload();
   }

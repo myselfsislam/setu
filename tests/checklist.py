@@ -142,6 +142,9 @@ def saved_data_is_never_lost(a):
         same(open(d.value.path(), encoding='utf-8').read(), bad, 'the downloaded copy')
     pg.locator('#backup input[type=file]').set_input_files({'name': 'b.json', 'mimeType': 'application/json', 'buffer': good.encode()})
     pg.get_by_role('button', name='Restore', exact=True).click(); pg.get_by_text('Backup restored').wait_for(); same(a.state(pg)['holdings'], DATA['holdings'], 'restored from the recovery screen'); pg.context.close()
+    crash = json.dumps({**DATA, 'dismissedNudges': 5}); pg = raw(crash, good); pg.get_by_text('couldn’t open your saved data').wait_for(); pg.get_by_text('Copy or paste as text').click()
+    pg.get_by_label('Paste backup text').fill(json.dumps({**DATA, 'profile': {**DATA['profile'], 'name': 'Third'}})); pg.get_by_role('button', name='Restore from text').click(); pg.get_by_role('button', name='Restore', exact=True).click(); pg.get_by_text('Backup restored').wait_for()
+    same(pg.evaluate("localStorage.getItem('setu-v1-before-restore')"), good, 'the good copy after a restore from the recovery screen'); pg.context.close()
     pg = raw(good[:-25], good); pg.get_by_role('button', name='Undo restore').click(); pg.get_by_role('button', name='Yes, go back').click(); pg.locator('.balance-gbp').wait_for(); pg.context.close()
     # starting again leaves nothing behind, and never deletes data that was repaired meanwhile
     pg = raw('{"cut', good); pg.evaluate("['setu-sync','setu-sync-base','setu-v1-before-sync'].forEach(k=>localStorage.setItem(k,'{}'))"); pg.get_by_role('button', name='Start again').click(); pg.get_by_role('button', name='Delete and start again').click(); pg.get_by_role('button', name='Set up').wait_for()
@@ -187,7 +190,26 @@ def bills_by_month(a):
     pg.reload(); a.tab(pg, 'Bills'); assert pg.get_by_role('button', name='Mark as unpaid: Gym').count(), 'the bill is unpaid again after reopening'
     same(pg.get_by_text('Car insurance').count(), 0, 'a yearly bill shown in a month when it is not due')
 
+def update_arrives(a):
+    """A new version shows on the next visit, although the host says pages may be reused for 10 minutes."""
+    newer = [False]
+    class C(H):
+        def end_headers(self): self.send_header('Cache-Control', 'max-age=600'); super().end_headers()
+        def do_GET(self):
+            path = self.path.split('?')[0].removeprefix('/setu/')
+            if not newer[0] or path not in ('', 'index.html', 'sw.js'): return super().do_GET()
+            t = open(f"{DIST}/{path or 'index.html'}").read(); t = t.replace("VERSION = '", "VERSION = 'next-") if path == 'sw.js' else t.replace('</head>', '<meta name="test-version" content="next"></head>')
+            self.send_response(200); self.send_header('Content-Type', 'text/javascript' if path == 'sw.js' else 'text/html'); self.end_headers(); self.wfile.write(t.encode())
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(C, directory=DIST)); threading.Thread(target=s.serve_forever, daemon=True).start()
+    b = a.pw.chromium.launch(args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])   # no routes here: they switch the browser's own cache off
+    pg = b.new_page(); url = f'http://127.0.0.1:{s.server_port}/setu/'; pg.goto(url); pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(800)
+    newer[0] = True; pg.goto('about:blank'); pg.goto(url)
+    assert pg.locator('meta[name=test-version]').count(), 'the old version still opens after an update'
+    pg.wait_for_function("caches.keys().then(k=>k.length==1&&k[0].startsWith('next-'))", timeout=8000); s.shutdown(); s.server_close(); pg.goto('about:blank'); pg.goto(url)
+    assert pg.locator('meta[name=test-version]').count() and pg.locator('#main').count(), 'without a connection, the old version opens after an update'; b.close()
+
 def opens_offline(a):
+    update_arrives(a)
     pg = a.open(); pg.wait_for_timeout(2500)                     # one visit only
     a.server.shutdown(); a.server.server_close()                # really gone, not just simulated
     try: pg.reload(timeout=5000)

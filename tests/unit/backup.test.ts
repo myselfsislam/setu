@@ -40,12 +40,20 @@ test('a change is applied to what another tab saved, not to an older copy', () =
 });
 test('DEF-013: damaged backups are refused, real ones are not', () => {
   const bad = [{ items: [null] }, { items: [{ id: '1', amt: 1 }] }, { items: {} }, { cats: { a: 1 } }, { holdings: [1] }, { recur: 'x' }, { profile: [] }, { profile: 'x' },
-    { profile: { ukItems: [null] } }, { profile: { indiaItems: {} } }, { profile: { ukDebts: [3] } }, { profile: null }, { v: 2 }];
+    { profile: { ukItems: [null] } }, { profile: { indiaItems: {} } }, { profile: { ukDebts: [3] } }, { profile: null }, { v: 2 }, { dismissedNudges: 5 }];
   for (const b of bad) assert.throws(() => parseBackup(JSON.stringify(state('A', b))), JSON.stringify(b));
   for (const t of ['', 'null', '[]', '{"not":"a backup"}']) assert.throws(() => parseBackup(t));
   const ok = state('A', { items: [{ id: '1', date: '2026-12-01', cat: 'other', amt: 2 }], cats: [{ k: 'a', label: 'A', budget: 1 }], extra: { kept: true } });
   assert.deepEqual(parseBackup('\uFEFF' + JSON.stringify(ok) + '\n'), ok);
   assert.ok(parseBackup('{"v":1,"profile":{}}'));
+});
+test('a restore from the recovery screen never replaces a good copy', () => {
+  const good = JSON.stringify(state('Good')), bad = JSON.stringify(state('Bad', { items: [null] }));   // bad parses, but the screens can't draw it
+  const ls = mem({ [KEY]: bad, [COPY]: good, [AT]: '5' });
+  assert.equal(restore(state('New'), ls, true), true); assert.equal(ls.m.get(COPY), good);
+  const s = JSON.parse(ls.m.get(KEY)!) as AppState; assert.equal(String(s.restoredAt), ls.m.get(AT));   // so tidyCopy keeps it
+  undoRestore(ls); assert.equal(ls.m.get(KEY), good);
+  const none = mem({ [KEY]: bad }); restore(state('New'), none, true); assert.equal(none.m.get(COPY), bad);   // no copy yet: keep what there is
 });
 test('restore keeps a copy, and undo brings it back exactly', () => {
   const old = JSON.stringify(state('Old')), ls = mem({ [KEY]: old });
