@@ -1,7 +1,7 @@
 <script lang="ts">
   import { bottomSheet } from '$lib/actions/bottomSheet';
   import { appState, fxRate } from '$lib/store';
-  import { takeHome, isScot } from '$lib/finance';
+  import { takeHome, isScot, indiaItemsOf, setIndiaTotal } from '$lib/finance';
   import { gbp } from '$lib/format';
   import type { UKItem, AppState } from '$lib/types';
   import BackupCard from '../components/BackupCard.svelte';
@@ -43,8 +43,8 @@
       ukItems = [];
     }
     everyday   = String(p.everyday ?? '');
-    // Legacy migration: old profiles used p.india before p.indiaOther existed.
-    indiaOther = String(p.indiaOther ?? (p as any).india ?? '');
+    const inTotal = indiaItemsOf(p).filter(x => x.kind !== 'invest').reduce((t, x) => t + (+x.amt || 0), 0);
+    indiaOther = inTotal ? String(inTotal) : '';
     name       = p.name  ?? '';
     moved      = p.moved ?? '';
     loaded = true;
@@ -72,6 +72,7 @@
       s.profile.rentDay    = parseInt(rentDay)        || 1;
       s.profile.everyday   = parseFloat(everyday)    || 0;
       const indiaVal = parseFloat(indiaOther) || 0;
+      setIndiaTotal(s.profile, indiaVal);   // reads the old totals, so it comes before they change
       s.profile.indiaOther = indiaVal;
       (s.profile as any).india = indiaVal; // keep legacy field in sync
       s.profile.name       = name.trim();

@@ -1,5 +1,6 @@
 import { writable, derived, get } from 'svelte/store';
 import type { AppState, Tab } from './types';
+import { upgrade } from './finance';
 
 const STORAGE_KEY = 'setu-v1';
 const FX_KEY = 'setu-fx';
@@ -8,20 +9,21 @@ function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const v = raw ? (JSON.parse(raw) as AppState) : null;
-    if (v && v.v === 1) return v;
+    if (v && v.v === 1) {
+      if (!Array.isArray(v.items)) v.items = [];
+      if (upgrade(v)) localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
+      return v;
+    }
   } catch {}
   return { v: 1, profile: null, checks: {}, items: [] as AppState['items'], cats: null };
 }
 
-function loadFx(): number {
-  try {
-    const raw = localStorage.getItem(FX_KEY);
-    if (raw) {
-      const { rate, at } = JSON.parse(raw) as { rate: number; at: string };
-      if (rate > 0 && at === new Date().toISOString().slice(0, 10)) return rate;
-    }
-  } catch {}
-  return 0;
+/** The newest rate saved on this device, by this app or the old one. Today's replaces it as soon as it arrives. */
+function loadFx(s: AppState): number {
+  let mine: { rate?: number; at?: string } = {};
+  try { mine = JSON.parse(localStorage.getItem(FX_KEY) ?? '{}') ?? {}; } catch {}
+  const saved = [mine, s.fxRate ?? {}].filter(x => +(x.rate ?? 0) > 0).sort((a, b) => ((a.at ?? '') < (b.at ?? '') ? 1 : -1));
+  return +(saved[0]?.rate ?? 0) || +(s.profile?.fx ?? 0) || 129;
 }
 
 // Core state store — wraps localStorage
@@ -51,7 +53,7 @@ function createAppStore() {
 export const appState = createAppStore();
 
 // FX rate store — fetches live rate, falls back to profile cache
-export const fxRate = writable<number>(loadFx() || 129);
+export const fxRate = writable<number>(loadFx(get(appState)));
 
 export async function refreshFx(): Promise<void> {
   try {

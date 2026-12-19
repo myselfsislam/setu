@@ -1,6 +1,6 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth } from '$lib/store';
-  import { mKey } from '$lib/finance';
+  import { mKey, mKeyFromStr } from '$lib/finance';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv } from '$lib/categories';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
@@ -12,19 +12,7 @@
 
 
   // ---- Items for this month ----
-  $: startDay = $appState.profile?.startDate ?? $appState.startDate;
-
-  function pKey(date: string): string {
-    // port of pKey(date) from legacy — pay-day aware month key
-    const pd = $appState.profile?.payday ?? 1;
-    if (pd <= 1) return date.slice(0, 7);
-    const d = new Date(date + 'T12:00');
-    if (d.getDate() >= pd) return date.slice(0, 7);
-    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-    return prev.toISOString().slice(0, 7);
-  }
-
-  $: allMonthItems = $appState.items.filter(x => pKey(x.date) === vm);
+  $: allMonthItems = $appState.items.filter(x => mKeyFromStr($appState, x.date) === vm);
   $: spendItems = allMonthItems.filter(x => !isInv(x));
   $: investItems = allMonthItems.filter(x => isInv(x));
 

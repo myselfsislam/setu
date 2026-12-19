@@ -1,4 +1,4 @@
-import type { AppState, BankParts, BillLine, Nudge, Profile } from './types';
+import type { AppState, BankParts, BillLine, IndiaItem, Nudge, Profile } from './types';
 
 // ── Month key ────────────────────────────────────────────────────────────────
 
@@ -11,7 +11,26 @@ export function mKey(state: AppState, d?: Date): string {
   let y = date.getFullYear(), m = date.getMonth();
   const pd = payDay(state);
   if (date.getDate() < Math.min(pd, daysInMonth(y, m))) { m--; if (m < 0) { m = 11; y--; } }
-  return `${y}-${String(m + 1).padStart(2, '0')}`;
+  const k = `${y}-${String(m + 1).padStart(2, '0')}`;
+  // Salary that arrived early or late moves the start of that month
+  const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  const next = paidOn(state, addMonths(k, 1)), cur = paidOn(state, k);
+  if (next && next <= noon) return addMonths(k, 1);
+  if (cur && cur > noon) return addMonths(k, -1);
+  return k;
+}
+
+function normalStart(state: AppState, vm: string): Date {
+  const [y, m] = vm.split('-').map(Number);
+  return new Date(y, m - 1, Math.min(payDay(state), daysInMonth(y, m - 1)), 12);
+}
+
+/** The day salary really arrived for this month, if entered and within 15 days of pay day */
+function paidOn(state: AppState, vm: string): Date | null {
+  const po = state.months?.[vm]?.paidOn;
+  if (!po || !/^\d{4}-\d{2}-\d{2}$/.test(po)) return null;
+  const d = new Date(po + 'T12:00');
+  return Math.abs(+d - +normalStart(state, vm)) <= 15 * 864e5 ? d : null;
 }
 
 export function mKeyFromStr(state: AppState, s: string): string {
@@ -69,28 +88,87 @@ export function isScot(p: Profile): boolean {
   return String(p.scot) === 'true';
 }
 
-/** Monthly GBP equivalent for a bill at current FX rate */
-export function billGBP(amt: number, cur: 'gbp' | 'inr', every: string | number, fx: number): number {
-  const monthly = amt / (every === 'quarter' ? 3 : every === 'year' ? 12 : +every || 1);
-  return cur === 'inr' ? monthly / fx : monthly;
+// Regular payments. Same list and keys as commitments() in legacy.html, so a bill marked paid in one app is paid in the other.
+interface Regular { key: string; name: string; amt: number; cur: 'gbp' | 'inr'; day: number; every: number; from: string; grp: 'uk' | 'in'; src?: 'uk' | 'in' }
+const LOANS = { card: 'Credit card', personal: 'Personal loan', car: 'Car loan', home: 'Home loan', unsecured: 'Unsecured loan' };
+
+/** India payments as a list. Older set-ups saved only the monthly totals. */
+export function indiaItemsOf(p: Profile): IndiaItem[] {
+  if (Array.isArray(p.indiaItems)) return p.indiaItems.filter(x => x && x.id);
+  const older = p.emi == null;
+  return [{ id: 'family', name: 'Family & insurance', amt: +((older ? p.india : p.indiaOther) || 0), kind: 'cost' },
+          { id: 'sip', name: 'SIPs', amt: older ? 0 : +(p.sip || 0), kind: 'invest' }];
 }
+
+/** Change the monthly India total (not SIPs): the difference goes to the first items that can take it. */
+export function setIndiaTotal(p: Profile, total: number): void {
+  const items = indiaItemsOf(p).map(x => ({ ...x }));
+  const costs = items.filter(x => x.kind !== 'invest');
+  let diff = total - costs.reduce((a, x) => a + (+x.amt || 0), 0);
+  if (Math.abs(diff) >= 0.5) {
+    if (!costs.length) { const x = { id: 'family', name: 'Family & insurance', amt: 0, kind: 'cost' }; items.push(x); costs.push(x); }
+    for (const x of costs) {
+      const next = Math.max(0, (+x.amt || 0) + diff);
+      diff -= next - (+x.amt || 0); x.amt = next;
+      if (Math.abs(diff) < 0.5) break;
+    }
+  }
+  p.indiaItems = items;
+}
+
+function regulars(p: Profile): Regular[] {
+  const out: Regular[] = [];
+  const add = (r: Regular) => { if (r.amt > 0) out.push(r); };
+  add({ key: 'rent', name: 'Rent', amt: +(p.rent || 0), cur: 'gbp', day: +(p.rentDay || 1), every: 1, from: p.rentFrom || '', grp: 'uk' });
+  const uk = Array.isArray(p.ukItems) ? p.ukItems.filter(x => x && x.id) : [{ id: 'bills', name: 'Bills', amt: +(p.bills || 0), day: 1, every: 1 as const, from: '' }];
+  for (const x of uk) add({ key: 'uk:' + x.id, name: x.name, amt: +x.amt, cur: 'gbp', day: +(x.day || 1), every: [3, 6, 12].includes(+x.every) ? +x.every : 1, from: x.from || '', grp: 'uk' });
+  for (const x of p.ukDebts ?? []) add({ key: 'ukd:' + x.id, name: x.name || 'UK debt', amt: +(x.pay || 0), cur: 'gbp', day: +(x.day || 1), every: 1, from: '', grp: 'uk' });
+  // loans in India; before the list existed there was one total
+  const loans: NonNullable<Profile['debts']> = p.debts ?? (p.emi ? { [p.plBal ? 'personal' : 'car']: { emi: p.emi } } : {});
+  for (const [k, label] of Object.entries(LOANS)) {
+    const x = loans[k] ?? {};
+    add({ key: 'debt:' + k, name: x.name?.trim() || label, amt: +(x.emi || 0), cur: 'inr', day: +(x.day || 5), every: 1, from: x.from || '', grp: 'in', src: x.src === 'in' ? 'in' : 'uk' });
+  }
+  for (const x of indiaItemsOf(p)) add({ key: 'item:' + x.id, name: x.name || (x.kind === 'invest' ? 'SIP / Investment' : 'India expense'), amt: +x.amt, cur: 'inr', day: +(x.day || 5), every: 1, from: x.from || '', grp: 'in', src: x.src === 'in' ? 'in' : 'uk' });
+  return out;
+}
+
+const fromUK = (c: { grp: string; src?: string }) => c.grp === 'uk' || c.src !== 'in';
 
 /** What bills from UK money cost in an average month: yearly and quarterly ones are spread out */
 export function totalUKBills(state: AppState, fx: number): number {
-  const p = state.profile;
-  if (!p) return 0;
-  let total = 0;
-  total += +(p.rent || 0);
-  for (const item of p.ukItems ?? []) {
-    total += billGBP(item.amt, 'gbp', item.every, fx);
+  return state.profile ? regulars(state.profile).filter(fromUK).reduce((a, c) => a + (c.cur === 'inr' ? c.amt / fx : c.amt) / c.every, 0) : 0;
+}
+
+/** Brings data last saved by older versions up to date, as the old app does when it opens. True if anything changed. */
+export function upgrade(s: AppState): boolean {
+  let changed = false;
+  const p = s.profile;
+  // Repeating spending became bills. If this month's was already logged as spending, the bill starts next month.
+  if (p && s.recur?.length) {
+    const cur = mKey(s);
+    p.ukItems = Array.isArray(p.ukItems) ? p.ukItems : +(p.bills || 0) > 0 ? [{ id: 'bills', name: 'Bills', amt: +p.bills!, day: 1, every: 1, from: '' }] : [];
+    for (const r of s.recur) {
+      if (!(+r.amt > 0) || p.ukItems.some(x => x.id === 'rec-' + r.id)) continue;
+      const logged = s.items.some(x => x.rid === r.id && mKeyFromStr(s, x.date) === cur);
+      p.ukItems.push({ id: 'rec-' + r.id, name: (r.name || 'Regular payment').slice(0, 40), amt: +r.amt, day: Math.min(31, Math.max(1, +(r.day || 1))), every: 1, from: logged ? addMonths(cur, 1) : '' });
+    }
+    s.recur = []; changed = true;
   }
-  for (const item of p.indiaItems ?? []) {
-    if (item.src !== 'in') total += billGBP(item.amt, 'inr', item.every, fx);
+  // India bills were marked paid under other names for a while. The old app's mark wins if there are both.
+  for (const month of Object.values(s.pay ?? {})) {
+    for (const k of Object.keys(month ?? {})) {
+      const m = /^(?:in|inv):(.+)$/.exec(k);
+      if (!m) continue;
+      month['item:' + m[1]] ??= month[k]; delete month[k]; changed = true;
+    }
   }
-  for (const debt of p.ukDebts ?? []) {
-    total += +(debt.pay || 0);
-  }
-  return total;
+  return changed;
+}
+
+/** Tracking starts on the set-up day, or on the earliest spend if that is older */
+function startDay(state: AppState): string {
+  return state.items.reduce((d, x) => (x?.date && x.date < d ? x.date : d), state.startDate || new Date().toISOString().slice(0, 10));
 }
 
 // ── bankParts ─────────────────────────────────────────────────────────────────
@@ -105,8 +183,11 @@ export function bankParts(state: AppState, vm: string, fx: number): BankParts {
   const monthData = (state.months ?? {})[vm];
   const estimated = !monthData?.salary;
   const th = takeHome(p.salary ?? 0, penPct(p), isScot(p));
-  const sal = monthData?.salary ?? th.month;
-  const carry = monthData?.carry ?? 0;
+  const sal = +(monthData?.salary || 0) || th.month;
+  const carry = +(monthData?.carry || 0);
+  const from = startDay(state);
+  const other = (state.credits ?? []).filter(x => x && x.date >= from && mKeyFromStr(state, x.date) === vm)
+    .reduce((a, x) => a + (+x.amt || 0), 0);
 
   // Spending items for this month
   const monthItems = state.items.filter(x => mKeyFromStr(state, x.date) === vm);
@@ -116,7 +197,7 @@ export function bankParts(state: AppState, vm: string, fx: number): BankParts {
   const adj = +((state.bankAdj ?? {})[vm] || 0);
 
   // Only what has left the bank: bills of this month that are paid, including India bills sent from UK pay
-  const ukMoney = billsFor(state, vm, fx).filter(b => b.grp === 'uk' || b.src !== 'in');
+  const ukMoney = billsFor(state, vm, fx).filter(fromUK);
   const line = (b: Commitment): BillLine => ({
     c: { name: b.name, key: b.key, amt: b.amt, cur: b.cur, every: String(b.every) }, amt: b.amtGBP, paid: b.paid, applies: true,
   });
@@ -124,9 +205,10 @@ export function bankParts(state: AppState, vm: string, fx: number): BankParts {
   const unpaidList = ukMoney.filter(b => !b.paid).map(line);
   const paid = paidList.reduce((a, b) => a + b.amt, 0);
 
-  const bank = sal + carry - paid - spent - inv + adj;
+  const moneyIn = sal + carry + other;
+  const bank = moneyIn - paid - spent - inv + adj;
 
-  return { sal, estimated, carry, other: 0, moneyIn: sal + carry, paid, paidList, unpaidList, spent, inv, adj, bank };
+  return { sal, estimated, carry, other, moneyIn, paid, paidList, unpaidList, spent, inv, adj, bank };
 }
 
 // ── Bill commitment list for a month ─────────────────────────────────────────
@@ -152,18 +234,9 @@ function isoDate(d: Date): string {
 }
 
 function periodBounds(state: AppState, vm: string): { start: Date; end: Date } {
-  const pd = payDay(state);
-  const [y, m] = vm.split('-').map(Number);
-  const dim = daysInMonth(y, m - 1);
-  const startD = Math.min(pd, dim);
-  const start = new Date(y, m - 1, startD, 12);
-
-  const ny = m === 12 ? y + 1 : y;
-  const nm = m === 12 ? 1 : m + 1;
-  const dim2 = daysInMonth(ny, nm - 1);
-  const endD = Math.min(pd - 1 || daysInMonth(y, m - 1), dim2);
-  const end = new Date(ny, nm - 1, endD, 23);
-  return { start, end };
+  const start = (k: string) => paidOn(state, k) ?? normalStart(state, k);
+  const next = start(addMonths(vm, 1));
+  return { start: start(vm), end: new Date(next.getFullYear(), next.getMonth(), next.getDate() - 1, 23) };
 }
 
 function dueInMonth(state: AppState, vm: string, day: number): string {
@@ -199,12 +272,12 @@ function cApplies(c: { from: string; every: number }, vm: string): boolean {
 export function billsFor(state: AppState, vm: string, fx: number): Commitment[] {
   const p = state.profile;
   if (!p) return [];
-  const pay = (state.pay ?? {}) as Record<string, Record<string, { st: string; amt?: number }>>;
+  const pay = state.pay ?? {};
   const monthPay = pay[vm] ?? {};
   const today = new Date().toISOString().slice(0, 10);
   const autoPaid = p.autoPaid !== false;
 
-  function resolve(key: string, c: { amt: number; cur: 'gbp'|'inr'; day: number; every: number; from: string; name: string; grp: 'uk'|'in'; src?: 'uk'|'in' }): Commitment {
+  function resolve(key: string, c: Regular): Commitment {
     const due = dueInMonth(state, vm, c.day);
     const override = monthPay[key];
     const amtGBP = c.cur === 'inr' ? (override?.amt ?? c.amt) / fx : (override?.amt ?? c.amt);
@@ -218,40 +291,18 @@ export function billsFor(state: AppState, vm: string, fx: number): Commitment[] 
     };
   }
 
-  const out: Commitment[] = [];
+  const skipped = state.skip?.[vm] ?? {};
+  return regulars(p).filter(c => cApplies(c, vm) && !skipped[c.key]).map(c => resolve(c.key, c));
+}
 
-  // Rent
-  if (+(p.rent ?? 0) > 0) {
-    const c = { amt: +p.rent!, cur: 'gbp' as const, day: +(p.rentDay ?? 1), every: 1, from: p.rentFrom ?? '', name: 'Rent', grp: 'uk' as const };
-    if (cApplies(c, vm)) out.push(resolve('rent', c));
-  }
-
-  // UK items
-  for (const x of p.ukItems ?? []) {
-    if (!(+x.amt > 0)) continue;
-    const c = { amt: +x.amt, cur: 'gbp' as const, day: +(x.day ?? 1), every: +(x.every ?? 1), from: x.from ?? '', name: x.name, grp: 'uk' as const };
-    if (cApplies(c, vm)) out.push(resolve('uk:' + x.id, c));
-  }
-
-  // UK debts
-  for (const x of p.ukDebts ?? []) {
-    if (!(+x.pay > 0)) continue;
-    const c = { amt: +x.pay, cur: 'gbp' as const, day: +(x.day ?? 1), every: 1, from: '', name: x.name || x.type || 'UK debt', grp: 'uk' as const };
-    out.push(resolve('ukd:' + x.id, c));
-  }
-
-  // India items
-  for (const x of p.indiaItems ?? []) {
-    if (!(+x.amt > 0)) continue;
-    const c = { amt: +x.amt, cur: 'inr' as const, day: +(x.day ?? 1), every: 1, from: x.from ?? '', name: x.name ?? (x.kind === 'invest' ? 'SIP / Investment' : 'India expense'), grp: 'in' as const, src: x.src };
-    if (cApplies(c, vm)) out.push(resolve(x.kind === 'invest' ? 'inv:' + x.id : 'in:' + x.id, c));
-  }
-
-  return out;
+/** Bills left out of this month ("not counted this month"), so they can be counted again */
+export function skippedFor(state: AppState, vm: string): { key: string; name: string }[] {
+  const skipped = state.skip?.[vm] ?? {};
+  return state.profile ? regulars(state.profile).filter(c => skipped[c.key] && cApplies(c, vm)) : [];
 }
 
 export function toggleBillPaid(state: AppState, vm: string, key: string, currentPaid: boolean, amt: number): AppState {
-  const pay = { ...(state.pay ?? {}) } as Record<string, Record<string, { st: string; amt?: number }>>;
+  const pay = { ...(state.pay ?? {}) };
   pay[vm] = { ...(pay[vm] ?? {}) };
   if (currentPaid) {
     pay[vm][key] = { st: 'unpaid' };

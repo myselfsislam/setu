@@ -53,8 +53,10 @@ def data_is_kept(a):
     pg.reload(); s = a.state(pg)
     same([i['amt'] for i in s['items'] if i['id'] != 'x'], [7.25], 'new entry after reopening')
     a.tab(pg, 'Spending'); assert pg.get_by_text('£7.25').count(), 'the new entry is not shown after reopening'
+    same(s['recur'], [], 'repeating costs from the old app'); same([b['amt'] for b in s['profile']['ukItems'] if b['id'] == 'rec-r'], [9], 'the repeating cost, now a bill')
+    s['profile']['ukItems'] = s['profile']['ukItems'][:len(BILLS)]
     for k in DATA:
-        if k != 'items': same(s.get(k), DATA[k], f'"{k}" after saving something else')
+        if k not in ('items', 'recur'): same(s.get(k), DATA[k], f'"{k}" after saving something else')
 
 def backup_restores_everything(a):
     pg = a.open(); a.tab(pg, 'Settings')
@@ -62,11 +64,12 @@ def backup_restores_everything(a):
     f = d.value.path(); pg2 = a.open(data=None); a.tab(pg2, 'Settings')
     pg2.locator('#backup input[type=file]').set_input_files({'name': 'setu-backup.json', 'mimeType': 'application/json', 'buffer': open(f, 'rb').read()})
     pg2.get_by_role('button', name='Restore', exact=True).click(); pg2.get_by_text('Backup restored').wait_for()
-    s = a.state(pg2); s.pop('lastBackup', None); same(s, DATA, 'data on the new device')
+    want = a.state(pg); want.pop('lastBackup', None); assert want['items'] == DATA['items'] and want['holdings'] == DATA['holdings']
+    s = a.state(pg2); s.pop('lastBackup', None); same(s, want, 'data on the new device')
     a.tab(pg2, 'Settings'); pg2.get_by_text('Copy or paste as text').click()
     pg2.get_by_label('Paste backup text').fill('{"not":"a backup"}'); pg2.get_by_role('button', name='Restore from text').click()
     assert pg2.get_by_role('alert').count(), 'a wrong file gives no message'
-    s = a.state(pg2); s.pop('lastBackup', None); same(s, DATA, 'data after a wrong file')
+    s = a.state(pg2); s.pop('lastBackup', None); same(s, want, 'data after a wrong file')
 
 def take_home_pay(a):
     def month(g):                                              # England, 2026/27, no pension: GOV.UK bands, worked out separately from the app
@@ -84,7 +87,8 @@ def _home(a, **profile):
     pg = a.open({'v': 1, 'checks': {}, 'cats': None, 'items': [], 'profile': profile}); v = money(pg.locator('.balance-gbp').inner_text()); pg.context.close(); return v
 
 def home_balance_matches_bills(a):
-    pg = a.open(); hero = {m.locator('.metric-label').inner_text(): money(m.locator('.metric-val').inner_text()) for m in pg.locator('.metric').all()}
+    r = subprocess.run([sys.executable, HERE + '/parity.py'], capture_output=True, text=True); assert r.returncode == 0, (r.stdout + r.stderr).strip()[-600:]
+    pg = a.open({**DATA, 'credits': [], 'recur': []}); hero = {m.locator('.metric-label').inner_text(): money(m.locator('.metric-val').inner_text()) for m in pg.locator('.metric').all()}
     a.tab(pg, 'Bills'); paid = money(pg.locator('.sum-val.paid').inner_text())
     # rate is 129 without a connection: Parents 10,000 rupees comes from UK pay, Maid 5,000 from an Indian account
     assert abs(paid - (1392 + 15000 / 129)) < .02, f'Bills screen, paid so far: {paid}'; paid = round(paid - 5000 / 129)

@@ -140,6 +140,12 @@
           <td>{gbp(B.carry)}</td>
         </tr>
         {/if}
+        {#if B.other}
+        <tr>
+          <th>+ Other money in</th>
+          <td>{gbp(B.other)}</td>
+        </tr>
+        {/if}
         {#each B.paidList as line}
         <tr>
           <th>− {line.c.name}</th>

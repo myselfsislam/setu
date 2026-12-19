@@ -1,6 +1,6 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth, activeTab } from '$lib/store';
-  import { mKey, billsFor, toggleBillPaid } from '$lib/finance';
+  import { mKey, billsFor, skippedFor, toggleBillPaid } from '$lib/finance';
   import { gbp, gbp2, inrCompact } from '$lib/format';
   import type { Commitment } from '$lib/finance';
 
@@ -8,6 +8,7 @@
 
 
   $: bills = billsFor($appState, vm, $fxRate);
+  $: skipped   = skippedFor($appState, vm);
   $: ukBills   = bills.filter(b => b.grp === 'uk');
   $: inBills   = bills.filter(b => b.grp === 'in');
 
@@ -15,6 +16,10 @@
   $: paidGBP    = bills.filter(b => b.paid).reduce((s, b) => s + b.amtGBP, 0);
   $: pendingGBP = totalGBP - paidGBP;
   $: allPaid    = bills.length > 0 && bills.every(b => b.paid);
+
+  function countAgain(key: string) {
+    appState.patch(s => { delete s.skip?.[vm]?.[key]; });
+  }
 
   function toggle(b: Commitment) {
     appState.update(s => toggleBillPaid(s, vm, b.key, b.paid, b.amt));
@@ -174,6 +179,10 @@
     </div>
   </div>
   {/if}
+
+  {#each skipped as b (b.key)}
+  <p class="footer-note">{b.name} is not counted this month. <button class="lnk" on:click={() => countAgain(b.key)}>Count it</button></p>
+  {/each}
 
   <!-- Footer note -->
   {#if bills.length > 0}
