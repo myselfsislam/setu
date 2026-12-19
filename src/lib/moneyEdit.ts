@@ -107,7 +107,7 @@ export function saveBudgets(s: AppState, L: Cat[]): AppState {
 }
 
 // ── Spending as a spreadsheet ──
-const cell = (v: unknown) => { const t = String(v ?? ''), x = /^[=+\-@\t]/.test(t) && !/^-?\d/.test(t) ? "'" + t : t; return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+const cell = (v: unknown) => { const t = String(v ?? ''), x = /^\s*[=+\-@]/.test(t) && !/^-[\d.,]+$/.test(t) ? "'" + t : t; return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
 export function spendingCsv(s: AppState, key: string | null, labels: Record<string, string>, fx: number): string {
   const L = s.items.filter(x => !key || monthKey(s, x.date) === key).sort((a, b) => a.date.localeCompare(b.date));
   return [['Date', 'What', 'Category', 'Amount (GBP)', 'Approx INR', 'Repeating'],

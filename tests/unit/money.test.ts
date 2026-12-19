@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { balance, commitments, monthKey } from '../../src/lib/daily.ts';
 import { billFrom, creditsIn, freeLoans, indiaOf, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
+import { loansOf } from '../../src/lib/loans.ts';
+import { upgrade } from '../../src/lib/upgrade.ts';
 import { scaleBudgets } from '../../src/lib/categories.ts';
 import { addFundPrices, addMoney, addPurchase, addStockPrices, editHolding, monthlyDates, refreshHoldings, valueLive } from '../../src/lib/wealth/live.ts';
 import type { AppState, Holding, Profile } from '../../src/lib/types.ts';
@@ -24,6 +26,23 @@ test('the first loan added to an older set-up keeps its India payments, its old 
   assert.deepEqual(freeLoans(b.profile!), ['car', 'home', 'unsecured']);
   assert.deepEqual(due(removeLoan(b, 'card')), due(oneTotal));
   assert.equal(saveLoan(b, '__proto__', { bal: 1 }), b);
+});
+
+test('the oldest set-ups had one debt, a card or a loan: it is shown and survives adding a loan', () => {
+  for (const [debt, k] of [['card', 'card'], ['loan', 'personal']]) {
+    const s = st({ india: 20000, debt, debtINR: 150000 } as Profile), a = saveLoan(s, 'home', { bal: 1e6, emi: 9000 });
+    assert.equal(loansOf(s.profile!)[k].bal, 150000); assert.equal(a.profile!.debts![k].bal, 150000);
+    assert.equal(debt === 'card' ? a.profile!.cardBal : a.profile!.plBal, 150000);
+  }
+  assert.equal(loansOf({ emi: 0, debt: 'card', debtINR: 5 } as Profile).card.bal, 0, 'already brought up to date by the old app');
+});
+test('older investments: totals become a list, and a missing id or country is repaired, once', () => {
+  const s = { v: 1, profile: { invested: 400000, savedUK: 5000 }, checks: {}, cats: null, items: [], startDate: '2026-01-01' } as unknown as AppState;
+  assert.equal(upgrade(s), true); assert.deepEqual(s.holdings!.map(h => [h.name, h.cty, h.type, h.value, h.paid, h.hist]), [['Mutual funds and shares', 'in', 'mf', 400000, 400000, [['2026-01-01', 400000]]], ['UK savings', 'uk', 'savings', 5000, 5000, [['2026-01-01', 5000]]]]);
+  assert.equal(upgrade(s), false);
+  const b = { v: 1, profile: {}, checks: {}, cats: null, items: [], holdings: [{ name: 'X', type: 'pension', value: 1 }, null] } as unknown as AppState;
+  assert.equal(upgrade(b), true); assert.ok(b.holdings![0].id); assert.equal(b.holdings![0].cty, 'uk'); assert.equal(upgrade(b), false);
+  const none = { v: 1, profile: {}, checks: {}, cats: null, items: [] } as unknown as AppState; assert.equal(upgrade(none), false); assert.equal(none.holdings, undefined);
 });
 
 test('changing one payment keeps the rest, unknown fields, and the totals the old app reads', () => {
@@ -72,6 +91,8 @@ test('budgets: categories add up to the total, and a new total keeps their share
 test('the spreadsheet has every entry once, quotes commas, and never starts a cell with a formula', () => {
   const s = st({}, { items: [{ id: '2', date: '2026-12-03', cat: 'invest', amt: 10, note: '=SUM(A1)' }, { id: '1', date: '2026-11-03', cat: 'other', amt: 2.5, note: 'Tea, "hot"' }] });
   assert.equal(spendingCsv(s, null, { other: 'Other' }, 100), 'Date,What,Category,Amount (GBP),Approx INR,Repeating\n2026-11-03,"Tea, ""hot""",Other,2.50,250,\n2026-12-03,\'=SUM(A1),invest,10.00,1000,');
+  for (const [note, safe] of [['-2+3+cmd|x!A0', false], ['\r=1+1', false], [' @x', false], ['-5 off', false], ['-5.20', true], ['Tea', true]] as const)
+    assert.equal(spendingCsv(st({}, { items: [{ id: '1', date: '2026-12-03', cat: 'other', amt: 1, note }] }), null, {}, 1).includes("'" + note), !safe, note);
   assert.equal(spendingCsv(s, '2026-12', {}, 100).split('\n').length, 2);
 });
 

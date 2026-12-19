@@ -64,8 +64,8 @@ function createAppStore() {
       sync();
     },
     /** New flows: memory changes only after storage accepted the write. */
-    tryUpdate(fn: (s: AppState) => AppState): CommitResult {
-      const r = core.tryUpdate(fn);
+    tryUpdate(fn: (s: AppState) => AppState, quiet = false): CommitResult {
+      const r = core.tryUpdate(fn, quiet);
       if (r.ok) sync(); else { storageOk.set(false); log('storage.write_failed', { reason: r.reason }, 'warn'); }
       return r;
     },

@@ -40,19 +40,19 @@ export function createStateCore<S extends StateLike>(ls: StorageLike, fresh: () 
   const write = (next: S) => { const t = JSON.stringify(next); ls.setItem(STORAGE_KEY, t); seen = t; };
   /** Picks up what another tab saved, so a change is never applied to old data and saved over it. */
   const refresh = () => { if (stored() !== seen) { state = load(); rev++; } };
-  const strict = (fn: (s: S) => S): CommitResult => {
+  const strict = (fn: (s: S) => S, quiet = false): CommitResult => {
     if (broken) return { ok: false, reason: 'unknown' };
     const next = fn(state);
     try { write(next); }
     catch (e) { return { ok: false, reason: isQuota(e) ? 'quota' : 'unknown' }; }
     state = next;
-    return { ok: true, rev: ++rev };
+    return { ok: true, rev: quiet ? rev : ++rev };
   };
   return {
     get state(): S { return state; },
     get broken(): boolean { return broken; },
     refresh,
-    /** In memory, never persisted. Bumped by EVERY write and every reload. */
+    /** In memory, never persisted. Bumped by every reload and every write, except new prices. */
     get revision(): number { return rev; },
     /** main's persist(): swallow storage errors, memory moves regardless. Existing flows only. */
     looseWrite(next: S): void {
@@ -61,7 +61,8 @@ export function createStateCore<S extends StateLike>(ls: StorageLike, fresh: () 
       state = next;
       rev++;
     },
-    tryUpdate(fn: (s: S) => S): CommitResult { refresh(); return strict(fn); },
+    /** `quiet`: prices arriving by themselves. Not something the person did, so an Undo on screen still works. */
+    tryUpdate(fn: (s: S) => S, quiet = false): CommitResult { refresh(); return strict(fn, quiet); },
     /** Import, ISA delete and Remove INDmoney: Undo token = pre-commit holdings (by reference) + revision after commit. */
     commitUndoable(fn: (s: S) => S): { ok: true; token: UndoToken } | { ok: false; reason: 'quota' | 'unknown' } {
       refresh();

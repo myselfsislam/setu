@@ -33,6 +33,15 @@ test('Q2: undo restores pre-commit holdings byte-identically; refused after any 
   const c4 = s.commitUndoable(st => st); assert.ok(c4.ok); s.looseWrite({ ...s.state }); // existing patch/update flows bump too
   assert.deepEqual(s.undo(c4.token), { ok: false, reason: 'changed' });
 });
+test('Q2: a price that arrives after a removal does not stop Undo; another tab\'s change still does', () => {
+  const ls = new FakeStorage(); ls.m.set('setu-v1', JSON.stringify({ v: 1, holdings: F2() }));
+  const s = createStateCore<S>(ls, fresh), n = s.state.holdings!.length;
+  const del = () => { const c = s.commitUndoable(st => ({ ...st, holdings: deleteHolding(st.holdings ?? [], 'c1').holdings })); assert.ok(c.ok); return c.token; };
+  const t = del(); assert.ok(s.tryUpdate(st => ({ ...st, px: 1 }) as S, true).ok); assert.deepEqual(s.undo(t), { ok: true });
+  assert.equal(s.state.holdings!.length, n); assert.equal((s.state as S & { px: number }).px, 1, 'the new price is kept');
+  const t2 = del(); ls.m.set('setu-v1', JSON.stringify({ ...s.state, profile: { x: 9 } })); s.tryUpdate(st => st, true);
+  assert.deepEqual(s.undo(t2), { ok: false, reason: 'changed' });
+});
 test('Q2: undo of a commit on a state without holdings removes the key again', () => {
   const ls = new FakeStorage(), s = createStateCore<S>(ls, fresh);
   const c = s.commitUndoable(st => ({ ...st, holdings: F2() }));

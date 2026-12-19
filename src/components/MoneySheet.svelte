@@ -47,6 +47,8 @@
     next = periodDay(bill.from, +(bill.day ?? 1)).slice(0, 7);
     while (next < thisMonth) next = shiftKey(next, +bill.every);
   }
+  // svelte-ignore state_referenced_locally
+  const next0 = next;
   function periodDay(key: string, d: number) {
     const r = periodRange(s0, key), at = `${r.start.slice(0, 7)}-${String(d).padStart(2, '0')}`;
     return at < r.start ? shiftKey(r.start.slice(0, 7), 1) : r.start;
@@ -58,8 +60,8 @@
     if (!ready) return;
     const d = num(day), label = name.trim();
     if (form === 'bill') {
-      const e = num(every) as UKItem['every'];
-      commit(s => saveBill(s, { ...bill, id: bill?.id ?? uid(), name: label, amt: num(amt), day: d, every: e, from: billFrom(s, bill, e, d, next) }), 'Saved');
+      const e = num(every) as UKItem['every'], moved = !bill || e !== +bill.every || d !== +(bill.day ?? 1) || next !== next0;
+      commit(s => saveBill(s, { ...bill, id: bill?.id ?? uid(), name: label, amt: num(amt), day: d, every: e, from: moved ? billFrom(s, bill, e, d, next) : bill!.from }), 'Saved');
     } else if (form === 'india') commit(s => saveIndia(s, { id: inItem?.id ?? uid(), name: label, amt: num(amt), kind: invest ? 'invest' : 'cost', src, day: d }), 'Saved');
     else if (isDebt) commit(s => saveDebt(s, { id: debt?.id ?? uid(), type, name: label, bal: num(bal), pay: num(amt), day: d, rate: num(rate) }), 'Saved');
     else commit(s => saveLoan(s, kind, { name: label, bal: num(bal), emi: num(amt), src, day: d }), 'Saved');
@@ -97,7 +99,7 @@
     if (saveFile(`setu-spending-${key ?? 'all'}.csv`, spendingCsv($appState, key, labels, $fxRate), 'text/csv')) onClose({ message: 'File saved' });
     else err = 'Downloads aren’t available here.';
   }
-  const told = savedText(), synced = syncEnabled();
+  const synced = syncEnabled();
   function backup() { if (download($appState)) note = 'Backup file saved.'; else err = 'Downloads aren’t available here.'; }
 </script>
 
@@ -230,7 +232,7 @@
   <p>This deletes everything you’ve added to Setu on this device, including the copy kept after a restore. <b>You can’t undo it.</b></p>
   {#if synced}<p class="hint">It also signs you out of sync here. Your online copy stays, and signing in again brings it back.</p>{/if}
   <div class="row"><button type="button" class="btn btn-tonal btn-sm" onclick={backup}>Download a backup first</button><span role="status" class="hint">{note}</span></div>
-  {@render acts('Delete everything', () => deleteAll(told), false, true)}
+  {@render acts('Delete everything', () => deleteAll(savedText()), false, true)}
 {/if}
 </div>
 

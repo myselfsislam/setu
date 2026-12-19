@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { activeTab, appState, broken, refreshFx, sheet, undo } from '$lib/store';
-  import { prefetchSheets } from '$lib/lazy';
+  import { prefetchSheets, refreshWealth } from '$lib/lazy';
   import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
@@ -25,6 +25,7 @@
   function undoLast() {
     if (!toast?.token) return;
     const r = undo(toast.token);
+    if (r.ok) refreshWealth();   // the list that came back may hold older prices
     toast = { message: r.ok ? 'Undone.' : r.reason === 'changed' ? "Can't undo: your data changed since." : "Couldn't undo: storage is full." };
   }
 

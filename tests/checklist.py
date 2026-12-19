@@ -222,6 +222,20 @@ def everyday_money_is_edited(a):
     pg.goto(a.url + 'legacy.html'); pg.wait_for_timeout(700); assert f'£{now:,.0f}' in pg.locator('body').inner_text(), f'the old app shows another balance than £{now:,.0f}'
     for t in ('wealth', 'spend'): pg.evaluate("t=>{const b=document.createElement('button');b.dataset.tab=t;document.querySelector('#app,body').appendChild(b);b.click()}", t); pg.wait_for_timeout(200)
     same(a.errors, [], 'errors in the old app'); pg.context.close()
+    # prices that arrive late never cancel an Undo, and never keep data someone asked to delete; a long visit gets new prices
+    LF = {'id': 'm', 'cty': 'in', 'type': 'mf', 'src': 'mf', 'code': '11', 'name': 'Fund', 'value': 1000, 'paid': 1000, 'hist': [], 'tx': [{'id': 't', 'd': '2026-12-01', 'amt': 1000}]}; SH = {'id': 's', 'cty': 'in', 'type': 'shares', 'src': 'stk', 'code': 'TCS', 'name': 'TCS', 'value': 100, 'paid': 100, 'hist': [], 'tx': [], 'hold': {'d': '2026-12-01', 'units': 1, 'paid': 100}}
+    late = {**data, 'holdings': data['holdings'] + [LF, SH, {'id': 'z', 'name': 'No country', 'type': 'pension', 'value': 5, 'paid': 5, 'hist': []}]}; held, price = [], [100]
+    def slow(what):
+        nonlocal pg, dlg
+        held.clear(); pg = a.open(None); pg.set_default_timeout(6000); dlg = pg.get_by_role('dialog'); pg.context.route('https://api.mfapi.in/**', held.append)
+        pg.context.route('**/news.json*', lambda r: r.fulfill(json={'stocks': {'dates': ['2026-12-14'], 's': {'TCS': {'n': 'TCS', 'c': [1], 'l': price[0], 'lt': '2026-12-15'}}}}))
+        pg.evaluate("t=>localStorage.setItem('setu-v1',t)", json.dumps(late)); pg.reload(); a.tab(pg, 'Wealth'); pg.wait_for_timeout(300); same(len(held), 1, what + ': price requests')
+    def arrive(): held[0].fulfill(json={'data': [{'date': '14-12-2026', 'nav': '20'}, {'date': '01-12-2026', 'nav': '10'}]}); pg.wait_for_timeout(300)
+    worth = lambda i: next(h['value'] for h in S()['holdings'] if h['id'] == i)
+    slow('undo'); go('Wealth', 'Old deposit'); press('Remove'); arrive(); pg.get_by_test_id('toast-undo').click(); pg.wait_for_timeout(200); same((worth('fd'), worth('m'), worth('s')), (50000, 2000, 100), 'Undo after a late price')
+    go('Wealth', 'No country'); same(dlg.count(), 1, 'an investment without a country opens'); press('Cancel')
+    price[0] = 250; pg.clock.set_fixed_time('2026-12-18T10:00:00'); a.tab(pg, 'Home'); a.tab(pg, 'Wealth'); pg.wait_for_timeout(400); same(worth('s'), 250, 'share price three days later, same visit'); pg.context.close()
+    slow('start over'); go('Settings', 'Start over'); arrive(); press('Delete everything'); pg.get_by_role('button', name='Set up').wait_for(); same(pg.evaluate("localStorage.getItem('setu-v1')"), None, 'data after a late price'); pg.context.close()
     # start over: cancelling keeps everything, confirming leaves nothing of the person's behind
     pg = a.open(data=None); pg.set_default_timeout(6000); dlg = pg.get_by_role('dialog'); pg.evaluate("t=>{localStorage.setItem('setu-v1',t);localStorage.setItem('setu-sync','{}')}", json.dumps(data)); pg.reload(); go('Settings', 'Start over'); assert dlg.get_by_text('online copy stays').count(), 'no word about the online copy'
     press('Cancel'); same(S()['holdings'][0]['id'], 'h', 'after Cancel'); go('Settings', 'Start over'); dlg.get_by_role('button', name='Delete everything').click(); pg.get_by_role('button', name='Set up').wait_for()
@@ -273,6 +287,7 @@ def opens_offline(a):
     try: pg.reload(timeout=5000)
     except Exception: raise AssertionError('the app does not open without a connection')
     assert pg.locator('.balance-gbp').count(), 'the app does not open without a connection'
+    a.tab(pg, 'Settings'); pg.get_by_role('button', name='Add a bill').click(); pg.get_by_label('Bill name').wait_for(timeout=5000)
 
 LINES = {1: data_is_kept, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline, 10: everyday_money_is_edited}
 def run(n):

@@ -9,7 +9,9 @@ self.addEventListener('install', e => {
   // The app's script and styles have a new name in each build, so read them from the page: one visit is enough to open offline.
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, NEWEST)))
     .then(() => c.match('./index.html')).then(r => r.text())
-    .then(t => c.addAll([...t.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(m => m[1]))))
+    .then(t => { const own = [...t.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(m => m[1]); return c.addAll(own).then(() => own.filter(u => u.endsWith('.js'))); })
+    // The forms load on demand. The app's script names them; one that can't be fetched now is fetched when it's opened.
+    .then(js => Promise.all(js.map(u => c.match(u).then(r => r.text()).then(t => Promise.all([...new Set(t.match(/assets\/[\w-]+\.(?:js|css)/g))].map(f => c.add('./' + f).catch(() => {}))))))))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
