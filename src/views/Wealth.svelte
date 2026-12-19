@@ -67,24 +67,22 @@
   }
   const typeOf = (h: Holding) => TYPE_LABEL[h.cty]?.[h.type] ?? 'Investment';
 
-  // ── Monthly investment split (ported from the "Monthly investment split" plan) ──
+  // ── Monthly investment split: neutral examples, nobody's real plan. Saved shares depend on the order
+  //    (four India funds, then a short-term and a long-term UK goal), so keep it. ──
   const FUNDS = [
-    { g: 'India: retirement', n: 'Navi Nifty 50 Index Fund Direct', d: 'INDmoney' },
-    { n: 'HDFC Flexi Cap Fund Direct', d: 'INDmoney' },
-    { n: 'Motilal Oswal Midcap Fund', d: 'INDmoney (existing)' },
-    { n: 'Quant Small Cap Fund', d: 'INDmoney (existing)' },
-    { g: 'UK: goal pots', n: 'Sister’s wedding', d: 'Plum Cash ISA (about £180 a month)' },
-    { n: 'House down payment', d: 'Plum Stocks & Shares ISA: Growth ESG fund' },
+    { g: 'India: long term', n: 'Large-cap index fund', d: 'Example' },
+    { n: 'Flexi-cap fund', d: 'Example' },
+    { n: 'Mid-cap fund', d: 'Example' },
+    { n: 'Small-cap fund', d: 'Example' },
+    { g: 'UK: goals', n: 'Short-term goal', d: 'e.g. Cash ISA' },
+    { n: 'Long-term goal', d: 'e.g. Stocks & Shares ISA' },
   ];
-  const PHASES = [[31, 15, 14, 8, 15, 17], [46, 15, 14, 8, 0, 17], [63, 15, 14, 8, 0, 0]];
-  const PHASE_LABEL = [
-    'Now: wedding and house pots running',
-    'Wedding paid: money moves to Nifty 50',
-    'House decided or dropped: all in India funds',
-  ];
+  const PHASES = [[40, 10, 10, 10, 15, 15], [55, 10, 10, 10, 0, 15], [70, 10, 10, 10, 0, 0]];
+  const PHASE_LABEL = ['Saving for both goals', 'Short-term goal reached', 'Both goals reached: all in India funds'];
+  const SHORT_M = 36, LONG_M = 60; // example months in which each goal is reached
 
   function defaults(): SplitPlan {
-    return { amt: 150000, cur: 'inr', rate: 0, phase: 0, pct: PHASES[0].slice(), ret: 10, step: 0, years: 12,
+    return { amt: 50000, cur: 'inr', rate: 0, phase: 0, pct: PHASES[0].slice(), ret: 10, step: 0, years: 12,
              start: null, redirect: true, view: 'y' };
   }
   function loadPlan(): SplitPlan {
@@ -135,12 +133,12 @@
   $: rows = (() => {
     const r = Math.pow(1 + (+P.ret || 0) / 100, 1 / 12) - 1, st = (+P.step || 0) / 100;
     const yrs = Math.min(Math.max(Math.floor(+P.years) || 1, 1), 30);
-    const base = out[0] + out[1] + out[2] + out[3], wed = out[4], hou = out[5];
+    const base = out[0] + out[1] + out[2] + out[3], short = out[4], long = out[5];
     let v = startInr, inv = startInr;
     const res: { m: number; s: number; inv: number; v: number; net: number }[] = [];
     for (let m = 1; m <= yrs * 12; m++) {
       const f = Math.pow(1 + st, Math.floor((m - 1) / 12));
-      const s = (base + (P.redirect && m > 42 ? wed : 0) + (P.redirect && m > 90 ? hou : 0)) * f;
+      const s = (base + (P.redirect && m > SHORT_M ? short : 0) + (P.redirect && m > LONG_M ? long : 0)) * f;
       v = v * (1 + r) + s; inv += s;
       if (P.view === 'm' || m % 12 === 0) res.push({ m, s, inv, v, net: v - 0.125 * Math.max(v - inv - 125000, 0) });
     }
@@ -216,7 +214,7 @@
     <button class="btn btn-soft btn-sm" style="margin-top:10px" on:click={resetShares}>Reset shares for this stage</button>
 
     <p class="note">Raise your monthly total by at least 5% every year, and invest on the same day each month.</p>
-    <p class="note">Rounded to the nearest ₹100, with any remainder added to the Nifty 50 fund. Check each fund accepts NRI investors at checkout. This is a planning aid, not financial advice.</p>
+    <p class="note">Rounded to the nearest ₹100, with any remainder added to the first fund. Check each fund accepts NRI investors at checkout. This is a planning aid, not financial advice.</p>
   </section>
 
   </div>
@@ -281,7 +279,7 @@
         </select></label>
     </div>
     <label class="chk"><input type="checkbox" bind:checked={P.redirect} />
-      <span>Move the wedding amount to India after month 42 and the house amount after month 90</span></label>
+      <span>Move the short-term goal amount to India after month {SHORT_M} and the long-term amount after month {LONG_M}</span></label>
 
     <div class="scroll">
       <table class="tbl">
