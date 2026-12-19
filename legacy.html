@@ -916,7 +916,7 @@ function makeMoveLink(){var code=String(Math.floor(100000+Math.random()*900000))
 function openMoveLink(frag,code){var parts=frag.split('.');if(parts.length!==4)return Promise.reject('bad');var z=parts[0]==='1',salt=ub64u(parts[1]),iv=ub64u(parts[2]),ct=ub64u(parts[3]);
   return moveKey(code,salt).then(function(key){return crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,ct);}).then(function(pt){return z?zip(new Uint8Array(pt),true):new Uint8Array(pt);}).then(function(b){var o=JSON.parse(new TextDecoder().decode(b));if(!o||o.v!==1||!o.profile)throw 'bad';return o;});}
 /* ================= Sync: email sign-in + end-to-end encryption (Supabase stores only encrypted data) ================= */
-var SYNC_KEYS=['v','profile','checks','items','cats','months','recur','holdings','pay','skip','bankAdj','transfers','credits','startDate','splitFrom','ilr','rebDis','rebHDis','autoRules','fi','seen','gsHide','xtraSeen'];
+var SYNC_KEYS=['v','profile','checks','items','cats','months','recur','holdings','pay','skip','bankAdj','transfers','credits','startDate','splitFrom','ilr','rebDis','rebHDis','autoRules','fi','seen','gsHide','xtraSeen','split'];
 var SKEY='setu-sync',SBASE='setu-sync-base';
 function syncOn(){return !!(SYNC_CFG.url&&SYNC_CFG.anon);}
 function sGet(){try{return JSON.parse(localStorage.getItem(SKEY)||'null');}catch(e){return null;}}
@@ -947,18 +947,23 @@ window.setuSyncSoon=function(){if(!syncOn()||!sGet()||!sGet().key)return;clearTi
 function setSync(st,msg){syncState={st:st,at:Date.now(),msg:msg||''};var el=document.getElementById('syncstat');if(el)el.innerHTML=syncLabel();}
 function syncLabel(){var ss=sGet();if(!ss||!ss.key)return '';var t=syncState.st;return t==='busy'?'⟳ Syncing…':t==='err'?'⚠ Not synced: '+esc(syncState.msg):'✓ Synced'+(ss.last?' '+ago(ss.last):'');}
 function ago(ms){var m=Math.round((Date.now()-ms)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago';}
+/* the same lock as the new app, so two tabs never merge or refresh the sign-in at once */
+function oneTab(f){return navigator.locks?navigator.locks.request('setu-sync',f):f();}
 function syncNow(){if(!syncOn())return Promise.resolve();var ss=sGet();if(!ss||!ss.key||!ss.uid)return Promise.resolve();if(syncBusy){syncAgain=true;return Promise.resolve();}syncBusy=true;setSync('busy');
-  var key;return sbRefresh().then(rawKey).then(function(k){key=k;return sb('/rest/v1/vaults?select=data,updated_at,salt&user_id=eq.'+ss.uid);}).then(function(rows){var row=rows&&rows[0];if(row&&row.salt&&ss.salt&&row.salt!==ss.salt){var s3=sGet();if(s3&&s3.salt===ss.salt){s3.key=null;sSet(s3);}var e9=new Error('password changed');e9.status=401;throw e9;}
+  var key;return oneTab(function(){return sbRefresh().then(rawKey).then(function(k){key=k;return sb('/rest/v1/vaults?select=data,updated_at,salt&user_id=eq.'+ss.uid);}).then(function(rows){var row=rows&&rows[0];if(row&&row.salt&&ss.salt&&row.salt!==ss.salt){var s3=sGet();if(s3&&s3.salt===ss.salt){s3.key=null;sSet(s3);}var e9=new Error('password changed');e9.status=401;throw e9;}
       if(!row&&ss.last){var e8=new Error('online copy deleted');e8.status=401;throw e8;}
-      var base=null;try{base=JSON.parse(localStorage.getItem(SBASE)||'null');}catch(e){}
-      return (row?openObj(row.data,key):Promise.resolve(null)).then(function(remote){var local=pick(S),merged=remote?mergeAll(local,remote,base):local;
-        var changedHere=!eq(pick(S),merged);if(changedHere){SYNC_KEYS.forEach(function(k){if(merged[k]!==undefined)S[k]=merged[k];});try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
-        if(remote&&eq(merged,remote)){return {merged:merged,changedHere:changedHere};}
+      return (row?openObj(row.data,key):Promise.resolve(null)).then(function(remote){var base=null;try{base=JSON.parse(localStorage.getItem(SBASE)||'null');}catch(e){}
+        var pulled=!wz&&pull(),local=pick(S),merged=remote?mergeAll(local,remote,base):local;
+        var changedHere=!eq(local,merged);if(changedHere){SYNC_KEYS.forEach(function(k){if(merged[k]!==undefined)S[k]=merged[k];});}
+        /* what is uploaded must also be what is saved here, or the next sync would take the difference for a deletion */
+        var js=JSON.stringify(S);if(js!==seenRaw){localStorage.setItem(KEY,js);seen();}
+        changedHere=changedHere||pulled;if(remote&&eq(merged,remote)){return {merged:merged,changedHere:changedHere};}
         return sealObj(merged,key).then(function(blob){var now=new Date().toISOString();
           var req=row?sb('/rest/v1/vaults?user_id=eq.'+ss.uid+'&updated_at=eq.'+encodeURIComponent(row.updated_at),{method:'PATCH',headers:{Prefer:'return=representation'},body:{data:blob,updated_at:now}})
                      :sb('/rest/v1/vaults',{method:'POST',headers:{Prefer:'return=representation'},body:{user_id:ss.uid,salt:ss.salt,data:blob,updated_at:now}});
-          return req.then(function(res){if(row&&(!res||!res.length)){syncAgain=true;}return {merged:merged,changedHere:changedHere};});});});})
-    .then(function(r){localStorage.setItem(SBASE,JSON.stringify(r.merged));var s2=sGet();if(s2){s2.last=Date.now();sSet(s2);}setSync('ok');if(r.changedHere&&!wz){var y=(document.getElementById('main')||{}).scrollTop;render();var m=document.getElementById('main');if(m)m.scrollTop=y;}})
+          return req.then(function(res){var lost=!!(row&&(!res||!res.length));if(lost)syncAgain=true;return {merged:merged,changedHere:changedHere,lost:lost};});});});})
+    .then(function(r){var s2=sGet();if(!r.lost&&s2&&s2.uid===ss.uid){localStorage.setItem(SBASE,JSON.stringify(r.merged));s2.last=Date.now();sSet(s2);}return r;});})
+    .then(function(r){setSync('ok');if(r.changedHere&&!wz){var y=(document.getElementById('main')||{}).scrollTop;render();var m=document.getElementById('main');if(m)m.scrollTop=y;}})
     .catch(function(e){setSync('err',e&&e.status===401?'please sign in again':navigator.onLine===false?'offline':'will retry');})
     .then(function(){syncBusy=false;if(syncAgain){syncAgain=false;setTimeout(syncNow,800);}});}
 if(typeof document!=='undefined'){document.addEventListener('visibilitychange',function(){if(!document.hidden)syncNow();});setInterval(function(){if(!document.hidden)syncNow();},60000);window.addEventListener('online',function(){syncNow();});}
@@ -966,7 +971,20 @@ var MOVE=(location.hash.match(/^#move=([\w.\-]+)$/)||[])[1]||null;
 /* Supabase sign-in link: it returns here with the session in the address. Keep the tokens, clean the address, then ask for the passphrase. */
 function linkHash(){var h=location.hash||'';if(h.indexOf('access_token=')<0&&h.indexOf('error_description=')<0)return null;location.replace('./'+h);return true;}
 var SYNC_LINK=linkHash();
-var S=load();S.profile=ensureUkItems(ensureIndiaItems(syncDebts(migrate(S.profile))));
+var S=load();function tidyP(p){return ensureUkItems(ensureIndiaItems(syncDebts(migrate(p))));}S.profile=tidyP(S.profile);
+/* Another tab, or the new app, may have saved since this tab last read. Pick that up before showing, changing or syncing anything. */
+var seenRaw=null,seenS=null;function seen(){try{seenRaw=localStorage.getItem(KEY);}catch(e){}seenS=JSON.parse(JSON.stringify(S));}seen();
+function merge3(l,r,b){l=l||{};r=r||{};b=b||{};var o={},K={};[l,r].forEach(function(x){Object.keys(x).forEach(function(k){K[k]=1;});});Object.keys(K).forEach(function(k){var x=l[k],y=r[k],z=b[k],v;
+  if(eq(x,z))v=y;else if(eq(y,z))v=x;
+  else if(k==='profile'&&x&&y)v=merge3(x,y,z);
+  else if(Array.isArray(x)&&Array.isArray(y)&&x.concat(y).every(function(i){return i&&i.id!=null;}))v=mergeList(x,y,z);
+  else v=k==='cats'&&!z?y:x;
+  if(v!==undefined)o[k]=v;});return o;}
+function pull(mine){var raw,o;try{raw=localStorage.getItem(KEY);if(!raw||raw===seenRaw)return false;o=JSON.parse(raw);}catch(e){return false;}if(!o||o.v!==1)return false;
+  o.profile=tidyP(o.profile);S=mine?merge3(S,o,seenS):o;if(!S.items)S.items=[];if(!S.checks)S.checks={};seenRaw=raw;seenS=JSON.parse(JSON.stringify(o));return true;}
+function pullShow(){if(wz||!pull())return;_sd=null;var y=(document.getElementById('main')||{}).scrollTop;render();var m=document.getElementById('main');if(m)m.scrollTop=y;}
+window.addEventListener('storage',function(e){if(e.key!==KEY&&e.key!==null)return;if(e.newValue===null){if(S.profile)location.reload();return;}pullShow();});
+window.addEventListener('pageshow',pullShow);window.addEventListener('focus',pullShow);document.addEventListener('visibilitychange',function(){if(!document.hidden)pullShow();});
 /* Ask the browser to protect saved data (helps against Safari clearing unused site data). */
 var persisted=null;function askPersist(){try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persisted().then(function(v){if(v){persisted=true;return;}return navigator.storage.persist().then(function(g){persisted=!!g;});}).catch(function(){});}}catch(e){}}
 var isStandalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
@@ -1030,7 +1048,7 @@ function fetchFxMulti(){var t=new Date().toISOString().slice(0,10);if(fxmBusy||(
   fetch('https://api.frankfurter.dev/v1/'+st+'..?base=GBP&symbols=INR,USD,EUR',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     var d=Object.keys(j.rates||{}).sort();if(d.length<5)throw 0;FXM={at:t,days:d,rates:j.rates};S.fxMulti=FXM;save();}).catch(function(){}).then(function(){refreshRail();});}
 function fxLabel(){return '₹'+fxNow().toFixed(2)+' = £1'+(FX.at?', updated '+new Date(FX.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):', last known rate');}
-function save(){_sd=null;try{/* never let an empty, not-yet-set-up state (e.g. another tab still on the setup screen) overwrite saved data */if(!S.profile){var prev=localStorage.getItem(KEY);if(prev&&/"profile"\s*:\s*\{/.test(prev))return;}var js=JSON.stringify(S);localStorage.setItem(KEY,js);storageOK=true;if(window.setuSyncSoon)window.setuSyncSoon();var PR=plug('Preferences');if(PR)PR.set({key:KEY,value:js}).catch(function(){});if(persisted===null){persisted=false;askPersist();}}catch(e){storageOK=false;}}
+function save(){_sd=null;try{/* never let an empty, not-yet-set-up state (e.g. another tab still on the setup screen) overwrite saved data */if(!S.profile){var prev=localStorage.getItem(KEY);if(prev&&/"profile"\s*:\s*\{/.test(prev))return;}pull(true);var js=JSON.stringify(S);localStorage.setItem(KEY,js);seen();storageOK=true;if(window.setuSyncSoon)window.setuSyncSoon();var PR=plug('Preferences');if(PR)PR.set({key:KEY,value:js}).catch(function(){});if(persisted===null){persisted=false;askPersist();}}catch(e){storageOK=false;}}
 var tab='home',phase=null,addCat='groceries',addKind='out',addCrType='refund',viewMonth=null,sheetFn=null,wz=null;
 try{tab=sessionStorage.getItem('setu-tab')||'home';}catch(e){}
 var QS=(function(){var o={};try{new URLSearchParams(location.search).forEach(function(v,k){o[k]=v;});}catch(e){}return o;})();
@@ -2855,7 +2873,7 @@ document.addEventListener('click',function(e){
     if(s==='install'){sheetFn=null;doInstall();return;}
     if(s==='fx'){toast('Checking the latest rate…');fetchFx(true).then(function(ok){render();toast(ok?'Rate updated: '+fxLabel().split(',')[0]:'Couldn’t reach the rate service. Using the last known rate.');});return;}
     if(s==='assume'){formSheet('How we do the maths',[{k:'inf',label:'How fast prices rise in India, % a year'},{k:'ret',label:'How fast investments grow, % a year'},{k:'wd',label:'How much of your savings you’d spend each year after retiring, % (3–3.5 is safe)'},{k:'efMonths',label:'How many months of costs to keep as emergency savings'}],S.profile,function(o){Object.assign(S.profile,o);});return;}
-    if(s==='reset'){if(confirm('Delete everything you’ve added to Setu on this device? You can’t undo this.')){try{localStorage.removeItem(KEY);}catch(err){}S={v:1,profile:null,checks:{},items:[],cats:null};sheetFn=null;wz=null;phase=null;startWizard();}return;}
+    if(s==='reset'){if(confirm('Delete everything you’ve added to Setu on this device? You can’t undo this.'+(sGet()?' It also signs you out. Your online copy stays.':''))){try{localStorage.removeItem(KEY);localStorage.removeItem(SKEY);localStorage.removeItem(SBASE);}catch(err){}seenRaw=seenS=null;S={v:1,profile:null,checks:{},items:[],cats:null};sheetFn=null;wz=null;phase=null;startWizard();}return;}
     openSheet(function(){return SHEETS[s]();});return;}
   if(d.form==='save'&&formSave){formSave();return;}
   if(d.form==='delete'&&formDelete){formDelete();save();closeSheet();return;}

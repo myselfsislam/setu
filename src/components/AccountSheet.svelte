@@ -28,15 +28,15 @@
 
   const MIN = 10;
   function why(e: unknown): string {
-    const m = String((e as Error)?.message ?? ''), c = e instanceof acc.Stop ? e.code : '';
+    const m = String((e as Error)?.message ?? ''), c = e instanceof acc.Stop ? e.code : /quota/i.test(String((e as Error)?.name)) ? 'storage' : '';
     return c === 'wrong' ? 'That password isn’t right.' : c === 'storage' ? 'Couldn’t save: storage on this device is full or blocked.'
       : c === 'again' ? 'Please sign in again.' : c === 'gone' ? 'There’s no online copy any more. Sign out, then sign in again to make a new one.'
+      : c === 'moved' ? 'This account is already updated. Go back and sign in with this password.' : c === 'reused' ? 'Choose a password you haven’t used for this account.'
       : c === 'locked' ? 'Couldn’t unlock your online copy.'
-      : /invalid login/i.test(m) ? 'That email and password don’t match.' + (step === 'in' ? ' If your account is from before 20 December 2026, use the link below.' : '') : /already.*registered/i.test(m) ? 'There’s already an account with this email. Sign in instead.'
+      : /invalid login/i.test(m) ? 'That email and password don’t match.' + (step === 'in' ? ' If your account is from before 20 December 2026 and you haven’t updated it yet, use the link below.' : step === 'old' ? ' If you’ve already updated this account, go back and sign in with the new password.' : '') : /already.*registered/i.test(m) ? 'There’s already an account with this email. Sign in instead.'
       : /not confirmed/i.test(m) ? 'Confirm your email first: open the email we sent and tap the link.' : /rate|too many|security purposes/i.test(m) ? 'Too many tries. Wait a few minutes, then try again.'
       : /reauthent/i.test(m) ? 'For safety, sign out, sign in again, then retry.'
-      : /different from the old/i.test(m) ? 'Choose a password you haven’t used for this account.'
-      : navigator.onLine ? 'Couldn’t reach the sync service. Nothing has changed here. Try again in a minute.' : 'You’re offline. Connect, then try again.';
+      : navigator.onLine ? 'Couldn’t reach the sync service. Your data on this device is safe. Try again in a minute' + (['reset', 'update', 'change', 'old'].includes(step) ? ', with the same passwords.' : '.') : 'You’re offline. Connect, then try again.';
   }
   async function run(label: string, fn: () => Promise<void>) {
     if (busy) return;
@@ -115,7 +115,7 @@
   {/if}
 
 {:else if step === 'old'}
-  <p class="hint">Accounts made in the older version need one update. Enter the password you’ve used so far, then choose a new one. Your old password is sent once more, to find your account. The new one never leaves your device.</p>
+  <p class="hint">Only for an account you haven’t updated yet. Enter the password you’ve used so far, then choose a new one. Your old password is sent once more, to find your account. The new one never leaves your device.</p>
   {@render emailField()}
   {@render secret('Old password', () => old, v => (old = v), 'current-password')}
   {#if askPhrase}{@render secret('Earlier sync passphrase', () => phrase, v => (phrase = v), 'off')}{/if}
@@ -130,6 +130,7 @@
 
 {:else if step === 'reset'}
   <p>Choose a new password{email ? ' for ' : ''}<b>{email}</b>.</p>
+  {#if s && email && s.email !== email}<p class="warn">This link is for a different account. You’re signed in as <b>{s.email}</b> here, and continuing signs that account out. If you didn’t ask for this email, close this.</p>{/if}
   {@render newPw('New password')}
   {@render showPw()}
   {@render acts('Save new password')}

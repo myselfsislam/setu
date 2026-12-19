@@ -28,13 +28,21 @@ export async function keysFrom(email: string, password: string, rounds = ROUNDS)
 export const legacyKey = async (password: string, salt: string): Promise<Bytes> => new Uint8Array(await stretch(password, ub64u(salt), 250_000));
 export const newKey = () => random(32);
 
-// ── Wraps: {"v":2,"w":[{i,c}]}. `s` marks one that opens with the old app's key (its salt), kept only while an account moves over.
+// ── Wraps: {"v":2,"id":…,"w":[{i,c}]}. `id` stays the same for as long as it is the same online copy, whatever its password.
+// `s` marks one that opens with the old app's key (its salt), kept only while an account moves over.
 export interface Wrap { i: string; c: string; s?: string }
 export async function wrapKey(key: Bytes, by: CryptoKey, s?: string): Promise<Wrap> {
   const i = random(12), c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: i }, by, key);
   return { i: b64u(i), c: b64u(c), ...(s ? { s } : {}) };
 }
-export const packWraps = (w: Wrap[]) => JSON.stringify({ v: 2, w });
+export const packWraps = (w: Wrap[], id: string) => JSON.stringify({ v: 2, id, w });
+export const newId = () => b64u(random(12));
+/** Which online copy this is. One from the old app is known by its salt, and keeps that name when it moves over. */
+export function copyId(salt: string | undefined): string {
+  if (!salt) return '';
+  try { const o = JSON.parse(salt); if (o?.v === 2) return typeof o.id === 'string' ? o.id : ''; } catch { /* a plain salt */ }
+  return salt;
+}
 /** null: a row the old app made, where the column is just a salt. */
 export function readWraps(salt: string): Wrap[] | null {
   try { const o = JSON.parse(salt); return o?.v === 2 && Array.isArray(o.w) ? o.w : null; } catch { return null; }

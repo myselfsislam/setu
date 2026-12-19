@@ -251,7 +251,7 @@ export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'quota'
 export type DeployProbe = 'new' | 'same' | 'unknown';
 export type SheetKind = 'isa' | 'import' | 'money' | 'holding' | 'account';
 /** Syncing, in a word (sync/engine.ts). again = sign in again, gone = the online copy was deleted. */
-export interface SyncStatus { st: 'off' | 'ok' | 'busy' | 'offline' | 'retry' | 'again' | 'gone' | 'locked' | 'storage' | 'wrong'; text: string }
+export interface SyncStatus { st: 'off' | 'ok' | 'busy' | 'offline' | 'retry' | 'again' | 'gone' | 'locked' | 'storage' | 'wrong' | 'moved' | 'reused'; text: string }
 export type MoneyForm = 'bill' | 'india' | 'loan' | 'debt' | 'income' | 'budgets' | 'export' | 'reset';
 export type SheetLoadState = 'idle' | 'loading' | 'ready' | 'offline' | 'failed' | 'stale';
 /** What LazySheetHost hands a lazy sheet (design-system 6.26): the ISA to edit, the field to focus, a dropped file. */

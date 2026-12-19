@@ -21,11 +21,13 @@ export function pick(s: AppState | Shared | null): Shared {
   for (const k of SYNCED) { const v = (s as Shared | null)?.[k]; if (v !== undefined) o[k] = v; }
   return JSON.parse(JSON.stringify(o));   // exactly what would be saved, so it compares equal after a round trip
 }
-type Item = Obj & { id: string };
-const byId = (x: unknown): x is Item[] => Array.isArray(x) && x.every(y => isObj(y) && y.id != null) && new Set(x.map(y => String(y.id))).size === x.length;
+type Item = Obj;
+/** Entries are told apart by `id`, budgets by their category, `k`. */
+const idOf = (x: Item) => String(x.id ?? x.k);
+const byId = (x: unknown): x is Item[] => Array.isArray(x) && x.every(y => isObj(y) && (y.id ?? y.k) != null) && new Set(x.map(idOf)).size === x.length;
 
 function mergeList(l: Item[], r: Item[], b: unknown): Item[] {
-  const index = (a: unknown) => new Map((byId(a) ? a : []).map(x => [String(x.id), x])), L = index(l), R = index(r), B = index(b), out: Item[] = [];
+  const index = (a: unknown) => new Map((byId(a) ? a : []).map(x => [idOf(x), x])), L = index(l), R = index(r), B = index(b), out: Item[] = [];
   for (const id of new Set([...L.keys(), ...R.keys()])) {
     const v = merge(L.get(id), R.get(id), B.get(id));
     if (v !== undefined) out.push(v as Item);
@@ -54,6 +56,7 @@ export function mergeAll(l: Shared, r: Shared, base: Shared | null): Shared {
     if (v !== undefined) out[k] = v;
   }
   if (isObj(out.profile) && !same(l.profile, out.profile) && !same(r.profile, out.profile)) totals(out.profile as Profile);
+  if (isObj(out.profile) && Array.isArray(out.cats) && !same(l.cats, out.cats) && !same(r.cats, out.cats)) out.profile = { ...out.profile, everyday: (out.cats as Obj[]).reduce((t, c) => t + (Number(c.budget) || 0), 0) };
   return out;
 }
 /** When both sides changed the lists, the totals the old app reads from are added up again. */

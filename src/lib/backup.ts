@@ -4,7 +4,8 @@ import type { AppState } from './types.ts';
 
 // Same format as the legacy app: the whole setu-v1 state as JSON.
 const STORAGE_KEY = 'setu-v1';
-const BEFORE_KEY = 'setu-v1-before-restore', AT_KEY = BEFORE_KEY + '-at';
+const BEFORE_KEY = 'setu-v1-before-restore';
+export const AT_KEY = BEFORE_KEY + '-at';
 const KEEP_MS = 7 * 864e5;
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export const RESTORED_FLAG = 'setu-restored';
@@ -76,7 +77,7 @@ export function canUndoRestore(ls?: Store): boolean {
 export function undoRestore(ls: Store = localStorage): void {
   const raw = ls.getItem(BEFORE_KEY);
   if (!raw) return;
-  // Undoing "Use my online data" (AccountSheet) signs out too, or the old data would replace the online copy.
+  // Data kept from before signing in (engine.ts, finish) was never part of the online copy. Going back to it signs out too, or it would replace that copy.
   if (ls.getItem('setu-sync-took') === ls.getItem(AT_KEY)) for (const k of ['', '-base', '-took']) ls.removeItem('setu-sync' + k);
   dropCopy(ls);                    // frees the room first; put back if the write fails
   try { ls.setItem(STORAGE_KEY, raw); } catch { ls.setItem(BEFORE_KEY, raw); }

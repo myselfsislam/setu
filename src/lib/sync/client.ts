@@ -19,7 +19,8 @@ export interface Tokens { access_token: string; refresh_token: string; expires_i
 export const getSession = (): Session | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
 /** Throws if storage is full, so nobody is told they're signed in when it wasn't saved. */
 export const setSession = (s: Session) => localStorage.setItem(KEY, JSON.stringify(s));
-export const forget = () => { for (const k of [KEY, BASE, TOOK]) try { localStorage.removeItem(k); } catch { /* blocked */ } };
+/** TOOK stays: after signing in again, an Undo must still know its data is from before (backup.ts). */
+export const forget = () => { for (const k of [KEY, BASE]) try { localStorage.removeItem(k); } catch { /* blocked */ } };
 export const sessionFrom = (j: Tokens, email: string): Session =>
   ({ email: j.user?.email || email, uid: j.user?.id ?? '', access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in ?? 3600) * 1000 });
 

@@ -14,7 +14,7 @@ export default defineConfig({
   plugins: [
     svelte(),
     setuCsp(),                                          // SEC-D1: build only
-    bundleBudget({ eager: 177_705, lazy: 130_000 }),     // L-15 / ADR-006: hard caps, build only
+    bundleBudget({ eager: 177_705, lazy: 125_000 }),     // L-15 / ADR-006: hard caps, build only
   ],
   root: '.',
   base: '/setu/',

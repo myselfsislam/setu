@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDecipheriv, createHash, hkdfSync, pbkdf2Sync } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import { asKey, keysFrom, legacyKey, newKey, open, packWraps, readWraps, ROUNDS, seal, ub64u, unwrapKey, wrapKey } from '../../src/lib/sync/crypto.ts';
+import { asKey, copyId, keysFrom, legacyKey, newKey, open, packWraps, readWraps, ROUNDS, seal, ub64u, unwrapKey, wrapKey } from '../../src/lib/sync/crypto.ts';
 import { isEmpty, mergeAll, pick, same, usable, type Shared } from '../../src/lib/sync/merge.ts';
 
 test('the sign-in key matches an independent implementation, and says nothing about the password', async () => {
@@ -19,9 +19,10 @@ test('the sign-in key matches an independent implementation, and says nothing ab
 });
 test('several passwords can open one vault; a wrong one opens none; an old salt is not mistaken for wraps', async () => {
   const key = newKey(), a = await keysFrom('a@b.c', 'one', 10), b = await keysFrom('a@b.c', 'two', 10), s = 'AAAAAAAAAAAAAAAAAAAAAA';
-  const old = await legacyKey('zero', s), w = readWraps(packWraps([await wrapKey(key, a.wrap), await wrapKey(key, await asKey(old), s)]))!;
+  const old = await legacyKey('zero', s), w = readWraps(packWraps([await wrapKey(key, a.wrap), await wrapKey(key, await asKey(old), s)], 'copy-1'))!;
   assert.deepEqual((await unwrapKey(w, a.wrap))!.key, key); assert.equal((await unwrapKey(w, await asKey(old)))!.wrap.s, s); assert.equal(await unwrapKey(w, b.wrap), null);
   assert.equal(readWraps(s), null); assert.equal(readWraps('12345'), null); assert.equal(readWraps('null'), null);
+  assert.deepEqual([copyId(packWraps(w, 'copy-1')), copyId(s), copyId('12345'), copyId(undefined), copyId('{"v":2,"w":[]}')], ['copy-1', s, '12345', '', '']);
 });
 test('data is in the old app\'s format, different every time, and can\'t be altered', async () => {
   const key = newKey(), o = { v: 1, items: [{ id: '1', note: '₹ tea' }] }, s = await seal(o, key), [z, iv, c] = s.split('.');
@@ -64,4 +65,9 @@ test('parts an older version leaves out are kept; device-only parts and odd keys
   mergeAll(with_(() => {}), JSON.parse('{"profile":{"__proto__":{"bad":1},"name":"Z"}}'), B as Shared); assert.equal(({} as { bad?: number }).bad, undefined);
   for (const bad of [null, [], 'x', { v: 2 }, { items: {} }, { items: [null] }, { items: [{ date: 'x' }] }, { profile: [] }, { profile: { ukItems: 3 } }]) assert.equal(usable(bad), false, JSON.stringify(bad));
   assert.equal(usable({ v: 1, profile: null, items: [] }), true); assert.equal(isEmpty({}), true); assert.equal(isEmpty(B as Shared), false);
+});
+test('budgets changed on two devices are both kept, and their total follows', () => {
+  const b = { v: 1, profile: { everyday: 150 }, cats: [{ k: 'food', budget: 100 }, { k: 'fun', budget: 50 }] }, e = (i: number, n: number) => { const o = structuredClone(b); o.cats[i].budget = n; o.profile.everyday = o.cats[0].budget + o.cats[1].budget; return o as Shared; };
+  const m = mergeAll(e(0, 111), e(1, 55), b as Shared);
+  assert.deepEqual(m.cats, [{ k: 'food', budget: 111 }, { k: 'fun', budget: 55 }]); assert.equal((m.profile as { everyday: number }).everyday, 166);
 });

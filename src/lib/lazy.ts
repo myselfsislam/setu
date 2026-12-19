@@ -62,7 +62,7 @@ export const loadIndmoney = () => import('../components/IndmoneyCard.svelte').th
 /** Live fund and share prices, and growth on EPF or fixed deposits. Failures are silent: the saved values stay. */
 export const refreshWealth = (): void => { import('./wealth/prices.ts').then(m => m?.refreshPrices()).catch(() => {}); };
 
-/** Only when someone is signed in: nothing about accounts loads otherwise. */
+/** Only when someone is signed in. Otherwise the account files are at most downloaded ahead, like other sheets, and never run. */
 export const startSync = (): void => { import('./sync/engine').then(m => m?.start()).catch(() => {}); };
 
 /** Q12: cache-busted GET of this page; 'new' if the live index.html names a different entry chunk. */

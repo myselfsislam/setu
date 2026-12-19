@@ -51,8 +51,9 @@
   /** Links in account emails come back here with a token in the address, and the old app sends people to #account. */
   function readLink() {
     const h = location.hash.slice(1);
-    if (broken || (h !== 'account' && !/(^|&)(access_token|error_description)=/.test(h))) return;
+    if (h !== 'account' && !/(^|&)(access_token|error_description)=/.test(h)) return;
     history.replaceState(null, '', location.pathname);
+    if (broken) return;
     openSheet('account', 'Your account', { link: h === 'account' ? '' : h });
   }
 

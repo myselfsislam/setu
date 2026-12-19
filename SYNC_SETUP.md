@@ -22,7 +22,7 @@ create policy "delete own vault" on public.vaults for delete using (auth.uid() =
 ```
 
 ## 3. Email sign-in
-1. **Authentication → Sign In / Providers → Email**: enabled. Leave "Confirm email" on, and leave password rules at "no required characters": the app sends a key made from the password, not the password.
+1. **Authentication → Sign In / Providers → Email**: enabled. Leave "Confirm email" on, and leave password rules at "no required characters": the app sends a key made from the password, not the password. Leave "Require current password when updating" off, or changing a password fails.
 2. **Authentication → URL Configuration → Site URL**: `https://myselfsislam.github.io/setu/`. Links in emails open the app there.
 3. Recommended: **Project Settings → Authentication → SMTP** with your own email provider (the built-in one sends only a few emails an hour).
 
@@ -30,7 +30,7 @@ create policy "delete own vault" on public.vaults for delete using (auth.uid() =
 Project `bdufafdctkrjakmixsuq` (EU West). The address and the public `anon` key are in `src/lib/sync/client.ts`; the address is also allowed in `scripts/csp.mjs`. The anon key is safe to publish: row-level security lets each signed-in person reach only their own row.
 
 - **Password → two keys** (`src/lib/sync/crypto.ts`): PBKDF2-SHA256, 600,000 rounds, salted with the email, then HKDF. `auth` is sent as the Supabase password. `wrap` stays on the device and opens the random vault key.
-- **`vaults.salt`** holds `{"v":2,"w":[…]}`, the vault key wrapped by `wrap`. A plain salt means an account from the old app, where the password itself was sent and was the key.
+- **`vaults.salt`** holds `{"v":2,"id":…,"w":[…]}`, the vault key wrapped by `wrap`. `id` names this online copy: a device merges without asking only if it was in sync with the same one. A plain salt means an account from the old app, where the password itself was sent and was the key.
 - **Changing a password** saves the data under a new key that both passwords open, then changes the sign-in, then removes the old way in. Stopping anywhere leaves one password that works.
 - **The session** in `setu-sync` keeps the old app's format, so `legacy.html` syncs with the same sign-in. It can't sign anyone in itself.
 - Tests: `tests/unit/sync.test.ts`, and `tests/account.py` through checklist line 9.

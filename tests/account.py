@@ -6,10 +6,10 @@ API = 'https://bdufafdctkrjakmixsuq.supabase.co'
 ME, PW, NEW, OLD = 'me@example.com', 'Tulip-Harbour-42', 'Maple-Lantern-77', 'oldpass123'
 
 class Server:
-    def __init__(self): self.users, self.rows, self.log, self.sessions, self.fail, self.n, self.confirm = {}, {}, [], {}, None, 0, False
+    def __init__(self): self.users, self.rows, self.log, self.sessions, self.fail, self.n, self.confirm, self.jwt = {}, {}, [], {}, None, 0, False, {}
     def attach(self, ctx): ctx.route(API + '/**', self.handle)
     def session(self, u):
-        self.n += 1; t = f'acc{self.n}', f'ref{self.n}'; self.sessions[t[0]] = self.sessions[t[1]] = u['id']
+        self.n += 1; t = f'acc{self.n}', f'ref{self.n}'; self.sessions[t[0]] = self.sessions[t[1]] = self.jwt[t[0]] = u['id']
         return {'access_token': t[0], 'refresh_token': t[1], 'expires_in': 3600, 'user': {'id': u['id'], 'email': u['email']}}
     def handle(self, route):
         q = route.request; u = urlparse(q.url); p, qs = u.path, parse_qs(u.query); body = json.loads(q.post_data) if q.post_data else {}
@@ -22,7 +22,8 @@ class Server:
         reply = self.answer(q, p, qs, body)
         return route.abort() if how == 'after' else send(*reply)   # 'after': it happened, but the answer got lost
     def answer(self, q, p, qs, body):
-        uid = self.sessions.get(q.headers.get('authorization', '')[7:]); me = next((x for x in self.users.values() if x['id'] == uid), None)
+        token = q.headers.get('authorization', '')[7:]   # the database accepts a token until it expires, even after the sign-in was ended
+        uid = (p.startswith('/rest') and self.jwt.get(token)) or self.sessions.get(token); me = next((x for x in self.users.values() if x['id'] == uid), None)
         if p == '/auth/v1/signup':
             if body['email'] in self.users: return (200, {'id': str(uuid.uuid4()), 'identities': []}) if self.confirm else (422, {'msg': 'User already registered'})
             x = self.users[body['email']] = {'id': str(uuid.uuid4()), 'email': body['email'], 'pw': body['password'], 'ok': not self.confirm}
@@ -90,6 +91,10 @@ def check(a, DATA, same, part):
 
     other = {**data, 'profile': {**data['profile'], 'name': 'Phone', 'salary': 30000}, 'items': [{'id': 'm', 'date': '2026-12-12', 'cat': 'other', 'amt': 3, 'note': 'Mine'}], 'holdings': []}
 
+    def old_account():
+        sv = Server(); p = dev(sv, None); v = old_vault(p, data, OLD); uid = 'u-old'; sv.users[ME] = {'id': uid, 'email': ME, 'pw': OLD, 'ok': True}; sv.rows[uid] = {'user_id': uid, 'salt': v['salt'], 'data': v['data'], 'updated_at': '2026-12-01T00:00:00+00:00'}; return sv, p, v
+    def move(p, pw=OLD, new=NEW): form(p); D(p).get_by_role('button', name=re.compile('before 20 December')).click(); fill(p, Email=ME, Old_password=pw, New_password=new, Type_it_again=new); press(p, 'Update and sign in')
+
     if part == 0:
         # 1. a new account: the server never gets the password or anything readable; another device gets everything
         sv, one = fresh_account(); same(sv.said(PW), [], 'requests with the password in them'); same(sv.said('Zzsecret', 'Council'), [], 'requests with readable data')
@@ -130,9 +135,6 @@ def check(a, DATA, same, part):
 
     if part == 2:
         # 8. an account from the old app moves over, from a new device or one still signed in, wherever it stops
-        def old_account():
-            sv = Server(); p = dev(sv, None); v = old_vault(p, data, OLD); uid = 'u-old'; sv.users[ME] = {'id': uid, 'email': ME, 'pw': OLD, 'ok': True}; sv.rows[uid] = {'user_id': uid, 'salt': v['salt'], 'data': v['data'], 'updated_at': '2026-12-01T00:00:00+00:00'}; return sv, p, v
-        def move(p, pw=OLD, new=NEW): form(p); D(p).get_by_role('button', name=re.compile('before 20 December')).click(); fill(p, Email=ME, Old_password=pw, New_password=new, Type_it_again=new); press(p, 'Update and sign in')
         sv, p, _ = old_account(); move(p); gone(p); same((notes(p), sv.said(NEW)), (['Zzsecret shop'], []), 'moved over'); same(sv.said(OLD), [('POST', '/auth/v1/token')], 'where the old password went'); assert sv.users[ME]['pw'] != OLD; q = dev(sv); sign_in(q, NEW); same(notes(q), ['Zzsecret shop'], 'second device'); close(p, q)
         for stop, works in (('first save', OLD), ('first save, answer lost', OLD), ('password', OLD), ('password, answer lost', NEW), ('clean-up', NEW)):
             sv, p, _ = old_account(); seen = []
@@ -159,3 +161,59 @@ def check(a, DATA, same, part):
         # 10. email confirmation, and links that don't work
         sv = Server(); sv.confirm = True; p = dev(sv, data); form(p); D(p).get_by_role('button', name='Create account').first.click(); fill(p, Email=ME, Password='short', Type_it_again='short'); D(p).locator('form').evaluate('f=>f.requestSubmit()'); assert '10 characters' in alert(p); fill(p, Password=PW, Type_it_again=PW); D(p).locator('form').evaluate('f=>f.requestSubmit()'); D(p).get_by_text('We’ve sent an email').wait_for(); same(p.evaluate("localStorage.getItem('setu-sync')"), None, 'signed in before confirming')
         sv.users[ME]['ok'] = True; p.goto('about:blank'); p.goto(a.url + '#error=access_denied&error_description=Email+link+is+invalid'); assert 'didn’t work' in alert(p); fill(p, Email=ME, Password=PW); D(p).locator('form').evaluate('f=>f.requestSubmit()'); gone(p); same(len(sv.rows), 1, 'online copies after confirming'); same(a.errors, [], 'errors'); close(p)
+
+    phone = {**other, 'profile': {**other['profile'], 'ukItems': []}}; add = lambda p, i, n: edit(p, spend(i, n))
+    def old_tab(p): o = p.context.new_page(); o.add_init_script("addEventListener('storage',e=>{if(window.deaf)e.stopImmediatePropagation()})"); o.clock.set_fixed_time('2026-12-15T10:00:00'); o.goto(a.url + 'legacy.html'); o.wait_for_timeout(700); return o
+    def click(o, attr, v): o.evaluate("([k,v])=>{const b=document.createElement('button');b.dataset[k]=v;document.body.appendChild(b);b.click()}", [attr, v]); o.wait_for_timeout(300)
+    def again(p, pw): form(p); press(p, 'Sign in again'); fill(p, Email=ME, Password=pw); D(p).locator('form').evaluate('f=>f.requestSubmit()')
+    def reset_link(p, email=ME): s = sv.session(sv.users[email]); p.goto('about:blank'); p.goto(a.url + f"#access_token={s['access_token']}&expires_in=3600&refresh_token={s['refresh_token']}&token_type=bearer&type=recovery"); D(p).get_by_text(email).wait_for()
+    def new_pw(p, pw=NEW): fill(p, New_password=pw, Type_it_again=pw); press(p, 'Save new password')
+    if part == 4:
+        # 11. the online copy was deleted, then made again elsewhere: signing in again here must not read that as "everything was deleted"
+        sv, lap = fresh_account(); q = dev(sv); sign_in(q); form(q); press(q, 'Delete my online copy'); press(q, 'Delete online copy'); gone(q); r = dev(sv); sign_in(r); sync(lap)
+        again(lap, PW); gone(lap); same((S(lap)['profile']['name'], notes(lap)), ('Test', ['Zzsecret shop']), 'after the online copy was made again'); sync(r); same(notes(r), ['Zzsecret shop'], 'the new device'); close(lap, q, r)
+        # 12. the online copy was replaced by another device's data: this device is asked
+        sv, lap = fresh_account(); q = dev(sv, phone); reset_link(q); new_pw(q); D(q).get_by_text('Earlier password').first.wait_for(); press(q, 'Replace the online copy'); gone(q); add(lap, 'u', 'Unsynced'); sync(lap)
+        again(lap, NEW); D(lap).get_by_text('Put both together').wait_for(); same(notes(lap), ['Unsynced', 'Zzsecret shop'], 'before choosing'); D(lap).get_by_text('Put both together').click(); press(lap, 'Continue'); gone(lap); sync(q)
+        for p in (lap, q): same(notes(p), ['Mine', 'Unsynced', 'Zzsecret shop'], 'after putting both together')
+        close(lap, q)
+        # 13. going back to data from before signing in never touches the online copy, whatever was chosen, also after signing out and in
+        for label in ('Use my online data', 'Put both together'):
+            sv, lap = fresh_account(); q = dev(sv, phone)
+            if label.startswith('Put'): a.tab(q, 'Settings'); q.get_by_text('Copy or paste as text').click(); q.get_by_label('Paste backup text').fill(json.dumps({**phone, 'items': []})); q.get_by_role('button', name='Restore from text').click(); q.get_by_role('button', name='Restore', exact=True).click(); q.wait_for_timeout(700)
+            sign_in(q, wait=False); D(q).get_by_text(label).click(); press(q, 'Continue'); gone(q); q.wait_for_timeout(600); form(q); press(q, 'Sign out'); gone(q); sign_in(q); sync(q, lap); had = notes(lap)
+            a.tab(q, 'Settings'); q.get_by_role('button', name='Undo restore').click(); q.get_by_role('button', name='Yes, go back').click(); q.wait_for_timeout(700); sync(q, lap); same((notes(q), S(lap)['profile']['name'], notes(lap), len(S(lap)['holdings']), q.evaluate("localStorage.getItem('setu-sync')")), (['Mine'], 'Test', had, len(data['holdings']), None), 'undo after: ' + label); assert 'Zzsecret shop' in had; close(lap, q)
+        # 14. the password of an account that has moved is not sent, even on the form for old accounts
+        sv, p, _ = old_account(); move(p); gone(p); q = dev(sv); move(q, NEW, 'Another-Pass-99'); assert 'already updated' in alert(q); same(sv.said(NEW, 'Another'), [], 'passwords sent'); D(q).get_by_role('button', name='Back').click(); fill(q, Email=ME, Password=NEW); D(q).locator('form').evaluate('f=>f.requestSubmit()'); gone(q); same(notes(q), ['Zzsecret shop'], 'signed in after all'); close(p, q)
+        same(a.errors, [], 'errors')
+
+    if part == 5:
+        # 15. the old and the new app open side by side: nothing comes and goes, and it settles, also with a split plan
+        sv, one = fresh_account(); edit(one, "s.split={amt:500,on:{},pct:{}}"); sync(one); o = old_tab(one); two = dev(sv); sign_in(two); add(one, 's', 'Side'); sync(one, two)
+        for _ in range(3): sync(o, two, one); same(['Side' in notes(p) for p in (one, two)], [True, True], 'while the old app is open')
+        n = len(sv.log); sync(o, one, two, o); same([x[0] for x in sv.log[n:] if x[0] != 'GET'], [], 'uploads with nothing changed'); click(o, 'tick', 'bank'); sync(o, one, two)
+        for p in (one, two): same((notes(p), S(p)['split']['amt']), (['Side', 'Zzsecret shop'], 500), 'after a tick in the old app')
+        # a tab that was frozen and never told of a change picks it up before it saves its own
+        o.evaluate("window.deaf=true"); one.evaluate("()=>{const s=JSON.parse(localStorage.getItem('setu-v1'));s.items.push({id:'q',date:'2026-12-11',cat:'other',amt:1,note:'Quiet'});s.items=s.items.filter(x=>x.id!=='s');s.profile.salary=71000;s.profile.ukItems[1].amt=66;localStorage.setItem('setu-v1',JSON.stringify(s))}"); click(o, 'tick', 'quiet')
+        same((notes(one), S(one)['profile']['salary'], S(one)['profile']['ukItems'][1]['amt'], 'quiet' in json.dumps(S(one)['checks'])), (['Quiet', 'Zzsecret shop'], 71000, 66, True), 'both tabs changed something'); o.evaluate("window.deaf=false")
+        # a save in the old app that loses a race is sent again, not forgotten
+        hit = []
+        def race(m, p, b):
+            if m == 'PATCH' and not hit: hit.append(1); sv.row().update(sv.stamp({'updated_at': '2026-12-15T10:00:00.000Z'}))
+        one.close(); sync(o); click(o, 'tick', 'raced'); sv.fail = race; sync(o); sv.fail = None; o.wait_for_timeout(900); sync(o, two); assert hit and all('raced' in json.dumps(S(p)['checks']) for p in (two, o)), 'a save in the old app that lost a race was dropped'
+        # 16. "Start over" in the old app leaves the online copy and other devices alone
+        had = notes(two); o.on('dialog', lambda d: d.accept()); click(o, 'set', 'reset'); p = o.context.new_page(); o.close(); p.goto(a.url); p.wait_for_timeout(600); sync(p, two); same((notes(two), p.evaluate("Object.keys(localStorage).filter(k=>/sync/.test(k))")), (had, []), 'after starting over in the old app'); close(two)
+        # 17. interrupted while updating or resetting on a signed-in device: trying again, or signing in, works
+        sv, p, v = old_account(); sv.sessions['acc90'] = sv.sessions['ref90'] = sv.jwt['acc90'] = 'u-old'; p.evaluate("([d,s])=>{localStorage.setItem('setu-v1',d);localStorage.setItem('setu-sync-base',d);localStorage.setItem('setu-sync',s)}", [json.dumps(data), json.dumps({'email': ME, 'uid': 'u-old', 'access': 'acc90', 'refresh': 'ref90', 'exp': 1797330000000 + 3600000, 'key': v['key'], 'salt': v['salt'], 'pw': 1, 'last': 1})]); p.reload()
+        form(p); press(p, 'Update now'); fill(p, New_password=OLD + '4', Type_it_again=OLD + '4'); sv.fail = lambda m, *x: 'before' if m == 'PUT' else None; press(p, 'Save new password'); alert(p); sv.fail = None; fill(p, New_password=NEW, Type_it_again=NEW); press(p, 'Save new password'); gone(p); same((notes(p), json.loads(sv.row()['salt'])['id']), (['Zzsecret shop'], v['salt']), 'updated at the second try'); q = dev(sv); sign_in(q, NEW); same(notes(q), ['Zzsecret shop'], 'a new device'); close(p, q)
+        for how in ('retry', 'sign in here', 'sign in on a new device'):
+            sv, p = fresh_account(); done = []; sv.fail = lambda m, path, b: done.append(1) if m == 'PUT' else 'before' if done else None
+            reset_link(p); new_pw(p); p.wait_for_timeout(700); sv.fail = None
+            if how == 'retry' and D(p).count(): press(p, 'Save new password'); gone(p)
+            if how == 'sign in here': p.goto('about:blank'); p.goto(a.url); sync(p); form(p); D(p).get_by_role('button', name='Sign in again').count() and (press(p, 'Sign in again'), fill(p, Email=ME, Password=NEW), D(p).locator('form').evaluate('f=>f.requestSubmit()'), gone(p))
+            q = p if how == 'sign in here' else dev(sv)
+            if q is not p: sign_in(q, NEW)
+            same(notes(q), ['Zzsecret shop'], 'after an interrupted reset: ' + how); same(sv.said(PW, NEW), [], 'passwords sent'); p.context.close(); q is not p and close(q)
+        # 18. a link for someone else's account says so; a link is cleared from the address even when the saved data can't be read
+        sv, p = fresh_account(); sv.users['evil@example.com'] = {'id': 'u-evil', 'email': 'evil@example.com', 'pw': 'q', 'ok': True}; reset_link(p, 'evil@example.com'); D(p).get_by_text('different account').wait_for(); same(json.loads(p.evaluate("localStorage.getItem('setu-sync')"))['email'], ME, 'still signed in as')
+        p.evaluate("localStorage.setItem('setu-v1','{bad')"); p.goto('about:blank'); p.goto(a.url + '#access_token=SECRET&type=recovery'); p.wait_for_timeout(400); assert 'SECRET' not in p.url, 'the token stays in the address'; close(p); same(a.errors, [], 'errors')

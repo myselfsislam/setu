@@ -294,7 +294,7 @@ def data_is_kept_and_opens_offline(a): data_is_kept(a); opens_offline(a)
 def account_and_sync(a):
     def part(n):   # each with its own browser
         with sync_playwright() as pw: b = App(pw, a.url); account.check(b, DATA, same, n); b.b.close()
-    with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(4)]]
+    with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(6)]]
 
 LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: everyday_money_is_edited}
 def run(n):

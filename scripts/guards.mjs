@@ -15,7 +15,8 @@ const ref = git(`git rev-parse --verify ${base}`) ? base : (git('git rev-parse -
 // legacy.html is frozen (ADR-000). Change this only for an edit the owner has approved.
 // 2026-12-19: the privacy wording on two screens, which promised more than sync does.
 // 2026-12-20: accounts are managed in the new app; the old sign-in screens, which sent the password itself, are gone.
-const LEGACY_SHA256 = 'f55af36ed2646e153a053fe9364a460721a9f9d59136aecff00e4bab96886b9a';
+// The same day: it picks up what other tabs saved before it saves or syncs, so it can't undo their changes.
+const LEGACY_SHA256 = '7ccde584cb8386bc3127ee8338877663d54133e1a8e59e832a3db826d16936d2';
 if (createHash('sha256').update(readFileSync('legacy.html')).digest('hex') !== LEGACY_SHA256) fail.push('legacy.html changed (frozen, ADR-000)');
 
 for (const f of src) {

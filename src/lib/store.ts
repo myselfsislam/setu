@@ -57,6 +57,8 @@ function createAppStore() {
       core.looseWrite(fn(latest()));
       sync();
     },
+    /** Picks up what another tab saved. Writes nothing. */
+    refresh() { const r = core.revision; latest(); if (core.revision !== r) sync(); },
     reload() {
       core.reload();
       if (core.broken) location.reload();
