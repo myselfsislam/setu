@@ -46,11 +46,20 @@ export function cats(state: AppState): Category[] {
       icon: GL[CATC[k][1]],
     }));
   }
-  return (state.cats as Array<{ k: string; label: string; budget: number }>).map(c => ({
+  return (state.cats as unknown as Array<{ k: string; label: string; budget: number }>).map(c => ({
     k: c.k, label: c.label, budget: c.budget,
     color: CATC[c.k]?.[0] ?? 'var(--teal)',
     icon:  GL[CATC[c.k]?.[1] ?? 'dots'],
   }));
+}
+
+/** A new monthly total keeps each category's share, as in the old app. Until a category is changed there is nothing to rescale. */
+export function scaleBudgets(s: AppState, total: number): void {
+  const C = s.cats as unknown as { budget: number }[] | null;
+  if (!C?.length) return;
+  const was = C.reduce((t, c) => t + (+c.budget || 0), 0);
+  let left = Math.max(0, Math.round(total)); const all = left;
+  C.forEach((c, i) => { c.budget = i === C.length - 1 && was ? left : Math.round(was ? (+c.budget || 0) * all / was : all * (DEFAULT_SPLITS[i]?.[2] ?? 0)); left = Math.max(0, left - c.budget); });
 }
 
 export function catColor(k: string): string {

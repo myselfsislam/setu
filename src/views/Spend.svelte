@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { appState, fxRate, viewMonth } from '$lib/store';
+  import { appState, fxRate, openSheet, viewMonth } from '$lib/store';
   import { addDays, monthKey } from '$lib/daily';
   import { today } from '$lib/clock';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
   import SumRow from '../components/SumRow.svelte';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
-  import type { SpendItem } from '$lib/types';
+  import type { MoneyForm, SpendItem } from '$lib/types';
 
   // ---- Month ----
   $: vm = $viewMonth ?? monthKey($appState, $today);
@@ -30,6 +30,8 @@
     [overBudget ? 'Over budget' : 'Left', gbp(Math.abs(budgetLeft)), `of ${gbp(totalBudget)} budget`, overBudget ? 'over' : ''],
     ...(totalInvest > 0 ? [['Invested', gbp2(totalInvest), 'not spending', 'invest']] : []),
   ];
+
+  const TOOLS: [string, string, MoneyForm][] = [['Money in', 'Money in', 'income'], ['Budgets', 'Category budgets', 'budgets'], ['Export', 'Export spending', 'export']];
 
   // ---- Filter / search ----
   let filterCat = '';
@@ -125,6 +127,10 @@
       <div class="bbar-spent" style="width:{spentPct}%" class:over={overBudget}></div>
       <div class="bbar-invest" style="width:{investPct}%"></div>
     </div>
+  </div>
+
+  <div class="tools">
+    {#each TOOLS as [label, title, form]}<button class="btn btn-tonal btn-sm" on:click={() => openSheet('money', title, { form, month: vm })}>{label}</button>{/each}
   </div>
 
   <!-- Category filter chips -->
@@ -293,6 +299,9 @@
   .bbar-spent  { background: var(--indigo); border-radius: 3px 0 0 3px; transition: width .4s; min-width: 2px; }
   .bbar-spent.over { background: #EF4444; }
   .bbar-invest { background: var(--mint); transition: width .4s; min-width: 2px; }
+
+  .tools { display: flex; gap: 8px; margin: 0 12px 12px; }
+  .tools .btn { flex: 1; padding-inline: 8px; }
 
   /* Category filter chips */
   .filter-row {

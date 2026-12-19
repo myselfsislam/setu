@@ -1,20 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { appState, fxMeta, fxRate, undo } from '$lib/store';
+  import { appState, fxMeta, fxRate, openSheet } from '$lib/store';
   import { gbp, inrCompact } from '$lib/format';
   import { netWorth } from '$lib/wealth/networth';
-  import { isIsa } from '$lib/wealth/isa';
+  import { isIsa, isLinked } from '$lib/wealth/isa';
   import { londonToday } from '$lib/wealth/taxYear';
-  import { prefetchSheets } from '$lib/lazy';
+  import { refreshWealth } from '$lib/lazy';
   import NetWorthHero from '../components/NetWorthHero.svelte';
   import SourceBreakdown from '../components/SourceBreakdown.svelte';
   import IsaCard from '../components/IsaCard.svelte';
   import IndmoneyCard from '../components/IndmoneyCard.svelte';
-  import LazySheetHost from '../components/LazySheetHost.svelte';
-  import Toast from '../components/Toast.svelte';
-  import type { Holding, SheetKind, SheetPayload, SheetResult, SplitPlan, UndoToken } from '$lib/types';
+  import type { Holding, SplitPlan } from '$lib/types';
 
-  // ── Recorded investments (read-only; shared with the legacy app) ──────────
+  // ── Recorded investments (shared with the legacy app) ──────────
   const TYPE_LABEL: Record<string, Record<string, string>> = {
     uk: { isa: 'Stocks & shares ISA', cashisa: 'Cash ISA', pension: 'Workplace pension', sipp: 'Personal pension (SIPP)',
           savings: 'Savings account', pb: 'Premium Bonds', shares: 'Shares or funds', other: 'Other' },
@@ -44,21 +42,10 @@
   $: otherUk = ukH.filter(h => !isIsa(h));
 
   // Lazy sheets (ADR-006): the host loads IsaSheet / ImportSheet on demand; prefetched on idle after first render.
-  let sheet: { kind: SheetKind; title: string; payload: SheetPayload } | null = null;
-  let toast: { message: string; token?: UndoToken; undone?: boolean } | null = null;
-  const openIsa = (id?: string, focus?: 'paid') =>
-    (sheet = { kind: 'isa', title: id ? 'Edit ISA' : 'Add an ISA', payload: { id, focus } });
-  const openImport = (file?: File) => (sheet = { kind: 'import', title: 'Import from INDmoney', payload: { file } });
-  function closeSheet(r?: SheetResult) {
-    sheet = null;
-    if (r?.message) toast = { message: r.message, token: r.token };
-  }
-  function undoLast() {
-    if (!toast?.token) return;
-    const r = undo(toast.token);
-    toast = { message: r.ok ? 'Undone.' : r.reason === 'changed' ? "Can't undo: your data changed since." : "Couldn't undo: storage is full." };
-  }
-  onMount(prefetchSheets);
+  const openIsa = (id?: string, focus?: 'paid') => openSheet('isa', id ? 'Edit ISA' : 'Add an ISA', { id, focus });
+  const openImport = (file?: File) => openSheet('import', 'Import from INDmoney', { file });
+  const openHolding = (h?: Holding) => openSheet('holding', h ? h.name || typeOf(h) : 'Add an investment', { id: h?.id });
+  onMount(refreshWealth);
 
   function gainTxt(v: number, paid: number, money: (n: number) => string) {
     if (!(paid > 0)) return '';
@@ -156,7 +143,7 @@
   <section class="card sec">
     <h2 class="sec-title">See everything you own, in £ and ₹</h2>
     <p class="muted">Import your INDmoney holdings and add your ISAs. It takes about five minutes.</p>
-    <a href="/setu/legacy.html" class="btn btn-ghost btn-sm" target="_self">Add other investments →</a>
+    <button class="btn btn-ghost btn-sm" on:click={() => openHolding()}>Add other investments</button>
   </section>
   {/if}
 
@@ -223,7 +210,7 @@
 
   <div class="col col-side">
   {#if H.length}<SourceBreakdown {nw} />{/if}
-  <IsaCard holdings={H} {today} onAdd={() => openIsa()} onEdit={openIsa} />
+  <IsaCard holdings={H} {today} onAdd={() => openIsa()} onEdit={openIsa} onLive={openHolding} />
   {#if H.length}
     {#each [{ t: grouped ? 'Other in India' : 'In India', L: grouped ? otherIn : inH, money: inrCompact },
             { t: grouped ? 'Other in the UK' : 'In the UK', L: grouped ? otherUk : ukH, money: gbp }] as grp}
@@ -232,10 +219,10 @@
         <h2 class="sec-title">{grp.t}</h2>
         <ul class="hlist">
           {#each grp.L as h (h.id)}
-          <li>
+          <li><button on:click={() => openHolding(h)}>
             <div class="min-w-0">
               <div class="hname truncate">{h.name || typeOf(h)}</div>
-              <div class="htype">{typeOf(h)}</div>
+              <div class="htype">{typeOf(h)}{isLinked(h) ? ' · live price' : ''}</div>
             </div>
             <div class="hright">
               <div class="hval">{grp.money(h.value)}</div>
@@ -243,14 +230,14 @@
               <div class="hgain" class:neg={h.value < h.paid}>{gainTxt(h.value, h.paid, grp.money)}</div>
               {/if}
             </div>
-          </li>
+          </button></li>
           {/each}
         </ul>
       </section>
       {/if}
     {/each}
-    <p class="foot">Values as last saved. Live fund prices refresh when you open the full app.
-      <a href="/setu/legacy.html" target="_self">Edit investments →</a></p>
+    <button class="btn btn-tonal btn-sm add" on:click={() => openHolding()}>+ Add an investment</button>
+    <p class="foot">Funds and shares you track live update when you open this page. The rest are as you last entered them.</p>
   {/if}
 
   </div>
@@ -298,13 +285,6 @@
   <div class="nav-space"></div>
 </main>
 
-{#if sheet}
-  <LazySheetHost kind={sheet.kind} title={sheet.title} payload={sheet.payload} onClose={closeSheet} />
-{/if}
-{#if toast}
-  <Toast message={toast.message} action={toast.token ? 'Undo' : null} testid="toast-undo" onAction={undoLast} onDismiss={() => (toast = null)} />
-{/if}
-
 <style>
   .wealth { flex: 1; max-width: 560px; margin: 0 auto; width: 100%; padding: 0 12px; }
 
@@ -313,7 +293,10 @@
   .muted { font-size: 13px; color: var(--soft); margin-bottom: 12px; }
 
   .hlist { list-style: none; }
-  .hlist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .hlist li { border-bottom: 1px solid var(--rule); }
+  .hlist button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 10px 0; text-align: left; }
+  .hlist button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .add { margin: 0 0 14px; }
   .hlist li:last-child { border-bottom: none; }
   .hname { font-weight: 600; font-size: 14px; }
   .htype { font-size: 12px; color: var(--soft); }
@@ -322,7 +305,6 @@
   .hgain { font-size: 12px; color: var(--mint); }
   .hgain.neg { color: var(--rani); }
   .foot { font-size: 12px; color: var(--faint); margin: -4px 6px 14px; }
-  .foot a { color: var(--indigo); font-weight: 600; text-decoration: none; }
 
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
   .full { grid-column: 1 / -1; }

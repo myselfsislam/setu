@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { activeTab, appState, broken, refreshFx } from '$lib/store';
+  import { activeTab, appState, broken, refreshFx, sheet, undo } from '$lib/store';
+  import { prefetchSheets } from '$lib/lazy';
   import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
   import HomeView from './views/Home.svelte';
@@ -9,9 +10,23 @@
   import SettingsView from './views/Settings.svelte';
   import WealthView from './views/Wealth.svelte';
   import Recovery from './components/Recovery.svelte';
+  import LazySheetHost from './components/LazySheetHost.svelte';
+  import Toast from './components/Toast.svelte';
+  import type { SheetResult, UndoToken } from '$lib/types';
   import { RESTORED_FLAG } from '$lib/backup';
 
   let restoredMsg = false;
+
+  let toast: { message: string; token?: UndoToken } | null = null;
+  function closeSheet(r?: SheetResult) {
+    sheet.set(null);
+    if (r?.message) toast = { message: r.message, token: r.token };
+  }
+  function undoLast() {
+    if (!toast?.token) return;
+    const r = undo(toast.token);
+    toast = { message: r.ok ? 'Undone.' : r.reason === 'changed' ? "Can't undo: your data changed since." : "Couldn't undo: storage is full." };
+  }
 
   // Each tab keeps its own scroll position, like a native app
   const scrollPos: Record<string, number> = {};
@@ -35,6 +50,7 @@
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
     refreshFx();
+    prefetchSheets();
     // Confirm a backup restore that just reloaded the page
     try {
       if (sessionStorage.getItem(RESTORED_FLAG)) {
@@ -71,6 +87,10 @@
     <SettingsView />
   {/if}
 
+  {#if $sheet}<LazySheetHost {...$sheet} onClose={closeSheet} />{/if}
+  {#if toast}
+    <Toast message={toast.message} action={toast.token ? 'Undo' : null} testid="toast-undo" onAction={undoLast} onDismiss={() => (toast = null)} />
+  {/if}
   {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}
 </div>
 {/if}

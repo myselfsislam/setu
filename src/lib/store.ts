@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { AppState, CommitResult, FxMeta, Holding, Tab, UndoResult, UndoToken } from './types';
+import type { AppState, CommitResult, FxMeta, Holding, SheetKind, SheetPayload, Tab, UndoResult, UndoToken } from './types';
 import { approxStorageBytes as approxBytes, createStateCore, syncEnabled as hasSync, type StorageLike } from './storeModel';
 import { DEFAULT_GBP_INR, FX_KEY, pickGbpInr, readCache } from './fx';
 import { upgrade } from './upgrade';
@@ -123,6 +123,10 @@ export async function refreshFx(): Promise<void> {
     log('fx.refresh', { ok: false });
   }
 }
+
+// The form open over the page (App.svelte shows it)
+export const sheet = writable<{ kind: SheetKind; title: string; payload: SheetPayload } | null>(null);
+export const openSheet = (kind: SheetKind, title: string, payload: SheetPayload = {}) => sheet.set({ kind, title, payload });
 
 // Active tab
 export const activeTab = writable<Tab>('home');

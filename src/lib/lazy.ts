@@ -8,6 +8,8 @@ type SheetModule = { default: unknown };
 const LOADERS: Record<SheetKind, () => Promise<SheetModule>> = {
   isa: () => import('../components/IsaSheet.svelte'),
   import: () => import('../components/ImportSheet.svelte'),
+  money: () => import('../components/MoneySheet.svelte'),
+  holding: () => import('../components/HoldingSheet.svelte'),
 };
 const cache = new Map<SheetKind, Promise<SheetModule>>();
 const failedBefore = new Set<SheetKind>();
@@ -41,14 +43,20 @@ export function loadSheet(kind: SheetKind): Promise<SheetModule> {
 }
 
 let prefetched = false;
-/** Once, on idle, after Wealth first renders. Failures are silent; a tap retries. */
+/** Once, on idle, after the app first renders, so the forms also open without a connection. Failures are silent; a tap retries. */
 export function prefetchSheets(): void {
   if (prefetched || typeof window === 'undefined') return;
   prefetched = true;
-  const run = () => { for (const k of ['isa', 'import'] as const) loadSheet(k).catch(() => {}); };
+  const run = () => { for (const k of Object.keys(LOADERS) as SheetKind[]) loadSheet(k).catch(() => {}); void loadReminders(); };
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (ric) ric(run, { timeout: 3000 }); else setTimeout(run, 1500);
 }
+
+/** The reminders card at the end of Bills. Without a connection on a first visit it is simply not there. */
+export const loadReminders = () => import('../components/RemindersCard.svelte').then(m => m?.default ?? null, () => null);
+
+/** Live fund and share prices, and growth on EPF or fixed deposits. Failures are silent: the saved values stay. */
+export const refreshWealth = (): void => { import('./wealth/prices.ts').then(m => m?.refreshPrices()).catch(() => {}); };
 
 /** Q12: cache-busted GET of this page; 'new' if the live index.html names a different entry chunk. */
 export async function probeDeploy(signal?: AbortSignal): Promise<DeployProbe> {
@@ -70,7 +78,8 @@ export function installPreloadGuard(): void {
   if (typeof window === 'undefined') return;
   window.addEventListener('vite:preloadError', (e: Event) => {
     const err = (e as Event & { payload?: { message?: string } }).payload;
-    const kind = /(Isa|Import)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
-    if (kind) { reason[kind] = err; e.preventDefault(); }
+    const kind = /(Isa|Import|Money|Holding)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
+    if (kind) reason[kind] = err;
+    e.preventDefault();   // every import in this file copes with a missing part
   });
 }

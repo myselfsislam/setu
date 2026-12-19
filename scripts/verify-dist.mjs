@@ -19,7 +19,7 @@ if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) fail.push('inline <script> found
 if (!existsSync('.cache/bundle-report.json')) fail.push('missing .cache/bundle-report.json (bundle budget plugin did not run)');
 else {
   const r = JSON.parse(readFileSync('.cache/bundle-report.json', 'utf8'));
-  for (const name of ['IsaSheet', 'ImportSheet']) {
+  for (const name of ['IsaSheet', 'ImportSheet', 'MoneySheet', 'HoldingSheet']) {
     if (!Object.keys(r.lazy.files).some(f => f.includes(`/${name}-`))) fail.push(`${name} is not a lazy chunk`);
     if (Object.keys(r.eager.files).some(f => f.includes(`/${name}-`))) fail.push(`${name} leaked into the eager closure`);
   }

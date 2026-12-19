@@ -1,6 +1,6 @@
 <script lang="ts">
   // design-system 6.16 / 6.17, ux-strategy §7.5. Read path only (isaAllowance, isaReturn): the writers live in the lazy
-  // IsaSheet. Linked ISAs (legacy src etf/stk) are read-only (ADR-005 rule 5).
+  // IsaSheet. ISAs with a live price (src etf/stk) open in HoldingSheet, never in IsaSheet (ADR-005 rule 5).
   import { gbp, longDate, signOf } from '$lib/format';
   import { isaAllowance, isaReturn, isIsa, isLinked } from '$lib/wealth/isa';
   import type { Holding } from '$lib/types';
@@ -9,6 +9,7 @@
   export let today: string;
   export let onAdd: () => void;
   export let onEdit: (id: string, focus?: 'paid') => void;
+  export let onLive: (h: Holding) => void;
 
   const sign = signOf;
 
@@ -52,10 +53,11 @@
         {@const r = retTxt(h)}
         <li>
           {#if isLinked(h)}
-            <div class="row ro">
-              <span class="nm"><span class="t">{h.provider || h.name || typeLabel(h)}</span><small>{typeLabel(h)} · Tracked in the full app</small></span>
+            <button class="row" type="button" on:click={() => onLive(h)}>
+              <span class="nm"><span class="t">{h.provider || h.name || typeLabel(h)}</span><small>{typeLabel(h)} · live price</small></span>
               <span class="v">{gbp(+h.value || 0)}{#if r}<small data-testid="isa-return">{r}</small>{/if}</span>
-            </div>
+              <span class="chev" aria-hidden="true">›</span>
+            </button>
           {:else}
             <button class="row" type="button" on:click={() => onEdit(h.id, r ? undefined : 'paid')}>
               <span class="nm"><span class="t"><span class="vh">Edit </span>{h.provider || h.name || typeLabel(h)}</span>

@@ -9,6 +9,7 @@ export interface Profile {
   ukCosts?: number;       // other monthly UK costs
   india?: number;         // monthly INR commitments total
   inBalance?: number;     // current Indian account balance (INR)
+  inBalAt?: string;       // the day it was entered
   fx?: number;            // cached GBP/INR rate
   efMonths?: number;      // emergency fund target in months
   cardBal?: number;       // Indian credit card balance (INR)
@@ -120,6 +121,9 @@ export interface AppState {
   holdings?: Holding[];    // recorded investments (shared with the legacy app)
   split?: SplitPlan;       // monthly investment split planner
   ap?: AutopilotRec[];     // autopilot records
+  px?: Record<string, PxSeries>;       // saved prices, by 'mf:code', 'etf:symbol' or 'stk:symbol'
+  etfList?: [string, string][];
+  etfAt?: number;
   transfers?: Transfer[];
   lock?: boolean;
   restoredAt?: number;     // ms timestamp of the last restore, while its undo copy is kept
@@ -143,7 +147,9 @@ export type AssetClass = 'in_stock' | 'in_mf' | 'us_stock' | 'in_other';
 /** [YYYY-MM-DD, amount in the holding's currency]. Same tuple shape the legacy app writes to `contrib`. */
 export type DatedAmount = [string, number];
 /** Legacy purchase record on live-linked holdings (src mf/etf/stk). Read-only for Svelte. */
-export interface LegacyTx { id?: string; d: string; amt: number; units?: number; px?: number; ap?: 1; xtra?: 1 }
+export interface LegacyTx { id?: string; d: string; amt: number; units?: number; px?: number; ap?: 1; xtra?: 1; sip?: 1 }
+/** Saved prices for one fund or share: at = when fetched (ms), d1 = % change on the last day. */
+export interface PxSeries { at: number; name: string; cur: string; pts: DatedAmount[]; d1?: number | null }
 export interface UsdOrigin { value: number; paid: number; rate: number; at: string }
 
 export interface Holding {
@@ -162,6 +168,9 @@ export interface Holding {
   rate?: number | '';      // imported rows set 0 so legacy never compounds them
   contrib?: DatedAmount[]; // ISA allowance counts these (both apps)
   tx?: LegacyTx[];
+  sip?: { amt: number; day: number; start: string } | null;   // live-priced: bought every month
+  hold?: { d: string; value?: number; units?: number; paid?: number; known?: boolean };   // owned before tracking began
+  prehist?: DatedAmount[];
   // NEW this cycle (ADR-002)
   provider?: string;
   aer?: number;            // Cash ISA AER %, display only (never written to `rate`)
@@ -240,10 +249,11 @@ export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'quota'
 
 // ── Lazy sheets (ADR-006, Q12) ──
 export type DeployProbe = 'new' | 'same' | 'unknown';
-export type SheetKind = 'isa' | 'import';
+export type SheetKind = 'isa' | 'import' | 'money' | 'holding';
+export type MoneyForm = 'bill' | 'india' | 'loan' | 'debt' | 'income' | 'budgets' | 'export' | 'reset';
 export type SheetLoadState = 'idle' | 'loading' | 'ready' | 'offline' | 'failed' | 'stale';
 /** What LazySheetHost hands a lazy sheet (design-system 6.26): the ISA to edit, the field to focus, a dropped file. */
-export interface SheetPayload { id?: string; focus?: 'paid'; file?: File }
+export interface SheetPayload { id?: string; focus?: 'paid'; file?: File; form?: MoneyForm; month?: string }
 /** What a lazy sheet hands back on success: the toast text and, for destructive commits, the Undo token (Q2). */
 export interface SheetResult { message?: string; token?: UndoToken }
 /** Props every lazy sheet body accepts. onClose() without a result = cancel (nothing saved). */

@@ -35,7 +35,7 @@ for (const f of src.filter(f => f.startsWith('src/lib/import/'))) {
   if (/Object\.assign\(/.test(text(f))) warn.push(`${f}: Object.assign( (SEC-D3 advisory: never merge parsed objects into a Holding)`);
 }
 for (const f of src.filter(f => /\.(svelte|ts)$/.test(f) && !f.endsWith('lazy.ts'))) {
-  if (/from ['"][^'"]*(IsaSheet|ImportSheet)\.svelte['"]/.test(text(f))) fail.push(`${f}: static import of a lazy sheet (ADR-006)`);
+  if (/from ['"][^'"]*(IsaSheet|ImportSheet|MoneySheet|HoldingSheet)\.svelte['"]/.test(text(f))) fail.push(`${f}: static import of a lazy sheet (ADR-006)`);
   if (/from ['"](\$lib|\.\.?\/[^'"]*)\/import(\/index)?(\.ts)?['"]/.test(text(f)) && !/components\/(ImportSheet|ImportPreview)\.svelte$/.test(f) && !f.startsWith('src/lib/import/')) {
     fail.push(`${f}: static import of $lib/import outside the lazy import sheet (ADR-006)`);
   }

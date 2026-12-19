@@ -1,13 +1,13 @@
 """Home in the new app against the old app (legacy.html): same made-up data in, same totals out.
 Prereq: npm run build. Usage: python tests/parity.py [random cases, default 40] [seed]
-Named cases first, then random finances. Compares the balance, bills paid, spending and money in.
+Named cases first, then random finances. Compares the balance, bills paid, spending and money in, and what each investment is worth.
 The old app keeps its functions private, so the copy served here exposes one. The file itself isn't changed."""
-import concurrent.futures as cf, functools, http.server, json, os, random, re, sys, threading
+import concurrent.futures as cf, datetime, functools, http.server, json, os, random, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); DIST = ROOT + '/dist'
 COUNT = int(sys.argv[1]) if len(sys.argv) > 1 else 40; SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-LEGACY = open(ROOT + '/legacy.html').read().replace('window.__setuBills={', 'window.__bp=function(){return bankParts(mKey())};window.__setuBills={', 1)
+LEGACY = open(ROOT + '/legacy.html').read().replace('window.__setuBills={', 'window.__bp=function(){return bankParts(mKey())};window.__rl=function(){refreshLinked();return S.holdings};window.__setuBills={', 1)
 assert '__bp' in LEGACY, 'legacy.html changed: expose bankParts another way'
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -63,6 +63,19 @@ def rand(r):
              'credits': maybe(.5, [{'id': f'c{i}', 'amt': r.randint(5, 300), 'date': day(), 'created': i} for i in range(3)]), 'skip': maybe(.4, {k: {x: 1 for x in keys if r.random() < .2} for k in near}),
              'pay': maybe(.6, {k: mark() for k in near}), 'bankAdj': maybe(.3, {k: r.randint(-90, 90) for k in near}), 'startDate': r.choice(['2025-01-01', now[:10], None]),
              'recur': maybe(.2, [{'id': 'r', 'amt': 30, 'day': r.randint(1, 31), 'name': 'Films'}])}
+    d0 = datetime.date.fromisoformat(now[:10]); back = lambda a, b: str(d0 - datetime.timedelta(r.randint(a, b))); at = int(datetime.datetime.fromisoformat(now).timestamp() * 1000)
+    def prices(): p = r.uniform(20, 900); return [[str(d0 - datetime.timedelta(k)), round(p := p * r.uniform(.97, 1.04), 4)] for k in range(700, 0, -r.choice([1, 3, 7]))]
+    codes = {'mf': '100', 'etf': 'VWRP.L', 'stk': 'TCS'}; hs = []
+    for i in range(r.randint(0, 5)):
+        src = r.choice(['mf', 'etf', 'stk', None, None])
+        if src:
+            one = lambda j: {'id': f't{j}', 'd': back(0, 720), 'amt': r.randint(50, 9000), **({'units': r.randint(1, 40)} if src == 'stk' else {})}
+            h = {'src': src, 'code': codes[src] if r.random() < .9 else 'none', 'cty': 'uk' if src == 'etf' else 'in', 'type': {'mf': 'mf', 'etf': 'isa', 'stk': 'shares'}[src], 'value': 777, 'paid': 700, 'hist': [], 'tx': sorted((one(j) for j in range(r.randint(0, 4))), key=lambda t: t['d'])}
+            if r.random() < .5: h['hold'] = {'d': back(0, 500), 'paid': r.choice([0, 4000]), **({'units': 12} if src == 'stk' else {'value': 5000})}
+            if src != 'stk' and r.random() < .5: h['sip'] = {'amt': 250, 'day': r.randint(1, 31), 'start': back(0, 600)}
+        else: v = r.randint(0, 90000); h = {'cty': r.choice(['in', 'uk']), 'type': r.choice(['epf', 'ppf', 'fd', 'nps', 'savings']), 'value': v, 'paid': v, 'hist': [[back(1, 600), v]], **({'rate': r.choice(['', 0, 6.5])} if r.random() < .7 else {})}
+        hs.append({'id': f'h{i}', 'name': f'H{i}', **h})
+    extra.update(holdings=hs, etfAt=at, etfList=[], px={f'{k}:{c}': {'at': at, 'name': k, 'cur': 'GBP' if k == 'etf' else 'INR', 'pts': prices()} for k, c in codes.items()})
     return state(now, prof, items=[{'id': f'i{i}', 'date': min(day(), now[:10]), 'cat': r.choice(['groceries', 'eating', 'invest']), 'amt': round(r.uniform(1, 90), 2), 'created': i} for i in range(r.randint(0, 8))],
                  **{k: v for k, v in extra.items() if v is not None})
 
@@ -78,10 +91,16 @@ def compare(cases):
                 c.route(lambda u: not u.startswith(URL), lambda r: r.abort()); c.route('**/legacy.html', lambda r: r.fulfill(content_type='text/html', body=LEGACY))
                 pg = c.new_page(); pg.clock.set_fixed_time(now); pg.goto(URL + path); return pg
             try:
-                o = page('legacy.html'); old = o.evaluate('__bp()'); o.context.close()
+                o = page('legacy.html'); old = o.evaluate('__bp()'); worth = o.evaluate('__rl()') if data.get('holdings') else []; o.context.close()
                 n = page(''); hero = {m.locator('.metric-label').inner_text(): money(m.locator('.metric-val').inner_text()) for m in n.locator('.metric').all()}
                 got = {'balance': money(n.locator('.balance-gbp').inner_text()), 'bills paid': hero['Bills paid'], 'spent': hero['Spent'], 'money in': money(n.locator('.hero-sub').inner_text())}; n.get_by_role('tab', name='Spending').click(); n.wait_for_timeout(60)
-                got['Spending tab'] = money(n.locator('.sum-val').first.inner_text()); n.context.close()
+                got['Spending tab'] = money(n.locator('.sum-val').first.inner_text())
+                if worth:
+                    n.get_by_role('tab', name='Wealth').click(); n.wait_for_timeout(350); mine = {h['id']: h for h in json.loads(n.evaluate("localStorage.getItem('setu-v1')"))['holdings']}
+                    for h in worth:
+                        for k in ('value', 'paid'):
+                            if abs(mine[h['id']][k] - h[k]) > .01 * max(1, abs(h[k]) / 1e5): raise AssertionError(f"investment {h}: {k} new {mine[h['id']][k]}, old {h[k]}")
+                n.context.close()
                 diff = {k: f'new {got[k]:.0f}, old {v:.2f}' for k, v in {'balance': old['bank'], 'bills paid': old['paid'], 'spent': old['spent'], 'money in': old['moneyIn'], 'Spending tab': old['spent']}.items() if abs(got[k] - v) > .51}
             except Exception as e: diff = {'error': str(e)[:200]}
             if diff: bad.append((name, diff))

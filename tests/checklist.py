@@ -174,6 +174,64 @@ def nothing_leaves_the_device(a):
     same({(m, u, b) for m, u, b in a.sent}, {('GET', 'https://api.frankfurter.dev/v1/latest?base=GBP&symbols=INR', '')}, 'requests that leave the device')
     same(pg.context.cookies(), [], 'cookies')
 
+def everyday_money_is_edited(a):
+    """Every form for everyday money and investments, then the old app opens the result and agrees."""
+    data = {**DATA, 'recur': [], 'credits': [], 'startDate': '2026-11-01', 'months': {}, 'holdings': DATA['holdings'] + [{'id': 'fd', 'type': 'fd', 'cty': 'in', 'name': 'Old deposit', 'value': 50000, 'paid': 50000, 'hist': [['2026-11-01', 50000]]}]}
+    pg = a.open(data, w=390, h=844); pg.set_default_timeout(6000); dlg = pg.get_by_role('dialog'); S = lambda: a.state(pg)
+    def go(tab, *names):
+        a.tab(pg, tab)
+        for n in names: pg.locator('#main').get_by_role('button', name=n).first.click()
+        dlg.locator('input,button.btn,ul button').first.wait_for()
+    def fill(**kw):
+        for k, v in kw.items(): dlg.get_by_label(k.replace('_', ' '), exact=True).first.fill(str(v))
+    def choose(label, v): dlg.get_by_label(label, exact=True).first.select_option(v)
+    def press(n): dlg.get_by_role('button', name=n, exact=True).click(); pg.wait_for_timeout(120)
+    def closed(what): same(dlg.count(), 0, what + ': form still open')
+    go('Settings', 'Add an India payment'); fill(Payment_name='Insurance', Amount_each_month=2500); choose('Paid from', 'in'); press('Add'); closed('India payment')
+    go('Settings', 'Parents'); fill(Amount_each_month=12000); press('Save')
+    same([(x['name'], x['amt'], x['src']) for x in S()['profile']['indiaItems']], [('Parents', 12000, 'uk'), ('Maid', 5000, 'in'), ('Insurance', 2500, 'in')], 'India payments')
+    go('Settings', 'Add a loan or card'); fill(Still_owed=900, Monthly_payment=45); press('In the UK (£)'); choose('Type', 'card'); fill(**{'Name (optional)': 'Amex'}); press('Add'); closed('UK card')
+    go('Settings', 'Add a loan or card'); choose('Type', 'home'); fill(Still_owed=3000000, Monthly_payment=25000); press('Add')
+    p = S()['profile']; same((p['ukDebts'][0]['pay'], p['debts']['home']['emi'], p['emi'], sorted(p['debts'])), (45, 25000, 25000, ['car', 'card', 'home', 'personal', 'unsecured']), 'loans')
+    go('Settings', 'Home loan'); press('Remove'); same(S()['profile']['emi'], 0, 'loan removed'); go('Settings', 'Add a loan or card'); choose('Type', 'car'); fill(Monthly_payment=9000); press('Add')
+    go('Home', 'Add the salary you got'); fill(Salary_you_received=3900, Left_from_last_month=100); fill(Date_it_arrived='2026-10-01'); press('Save'); assert dlg.get_by_role('alert').count(), 'a far-off pay date is accepted'
+    fill(Date_it_arrived='2026-12-02'); press('Save'); closed('salary'); same(S()['months']['2026-12'], {'salary': 3900, 'carry': 100, 'paidOn': '2026-12-02'}, 'salary')
+    go('Spending', 'Money in'); fill(Amount_received=75.5, Where_from='Shop'); press('Add money in'); dlg.get_by_role('button', name='Change Shop').click(); fill(Amount_received=80); press('Save change'); press('Cancel')
+    same([(c['amt'], c['note'], c['date']) for c in S()['credits']], [(80, 'Shop', NOW[:10])], 'other money in')
+    go('Spending', 'Budgets'); fill(Groceries=300); press('Save'); s = S(); same((s['profile']['everyday'], s['cats'][0]['budget']), (660, 300), 'category budget')
+    a.tab(pg, 'Settings'); f = pg.get_by_label('Monthly spending budget'); f.fill('1320'); f.blur(); same([c['budget'] for c in S()['cats']], [600, 240, 180, 180, 120], 'categories after a new total')
+    go('Spending', 'Export')
+    with pg.expect_download() as d: press('All my spending')
+    same(open(d.value.path(), encoding='utf-8').read().split('\n')[1:], ['2026-12-10,Zzsecret shop,Groceries,40.00,5160,'], 'spreadsheet')
+    # investments: typed in, changed, live fund, live share, removed and undone
+    go('Wealth', 'Add an investment'); dlg.get_by_role('button', name='EPF, PPF').click(); fill(Name='My EPF', Worth_today=100000); press('Add'); closed('EPF')
+    same([(h['type'], h['value'], h['paid'], h['rate'], h['hist']) for h in S()['holdings'] if h['name'] == 'My EPF'], [('epf', 100000, 100000, 8.25, [[NOW[:10], 100000]])], 'EPF')
+    go('Wealth', 'Old deposit'); fill(**{'Money added since (optional)': 1000}); press('Save'); same([(h['value'], h['paid'], len(h['hist'])) for h in S()['holdings'] if h['id'] == 'fd'], [(51000, 51000, 2)], 'money added')
+    asked = []; ctx = pg.context
+    def fund(r): asked.append(r.request.url); r.fulfill(json=[{'schemeCode': 11, 'schemeName': 'Test Flexi Cap Fund - Direct Plan - Growth'}] if 'search' in r.request.url else {'meta': {'scheme_name': 'T'}, 'data': [{'date': '14-12-2026', 'nav': '20'}, {'date': '01-12-2026', 'nav': '10'}]})
+    ctx.route('https://api.mfapi.in/**', fund); ctx.route('**/news.json*', lambda r: r.fulfill(json={'prices': {}, 'stocks': {'dates': ['2026-12-14'], 's': {'TCS': {'n': 'Tata Consultancy Services Ltd.', 'c': [3000], 'l': 3100, 'lt': '2026-12-15', 'd1': 1}}}}))
+    go('Wealth', 'Add an investment'); dlg.get_by_role('button', name='Mutual fund or SIP').click(); fill(Search='flexi'); dlg.get_by_role('button', name='Test Flexi').click(); choose('What to add', 'lump'); fill(Amount=1000, Date_bought='2026-12-01'); press('Add'); closed('fund'); pg.wait_for_timeout(400)
+    h = next(h for h in S()['holdings'] if h.get('src') == 'mf'); same((h['name'], h['value'], h['paid'], h['tx'][0]['units']), ('Test Flexi Cap Fund', 2000, 1000, 100), 'live fund')
+    same(sorted(asked), ['https://api.mfapi.in/mf/11', 'https://api.mfapi.in/mf/search?q=flexi'], 'what the fund price service is asked')
+    go('Wealth', 'Add an investment'); dlg.get_by_role('button', name='Shares in India').click(); fill(Search='tcs'); dlg.get_by_role('button', name='Tata Consultancy').click(); fill(Number_of_shares=10, Average_price_paid=2500); press('Add'); pg.wait_for_timeout(300)
+    h = next(h for h in S()['holdings'] if h.get('src') == 'stk'); same((h['value'], h['paid']), (31000, 25000), 'live share')
+    go('Wealth', 'Tata Consultancy'); fill(Number_of_shares=2, Price_per_share=3000); press('Add purchase'); same(next(h['value'] for h in S()['holdings'] if h.get('src') == 'stk'), 37200, 'after buying more'); n = len(S()['holdings'])
+    press('Remove'); same(len(S()['holdings']), n - 1, 'removed'); pg.get_by_test_id('toast-undo').click(); same(len(S()['holdings']), n, 'after Undo')
+    same(a.errors, [], 'errors'); now = money(_show(a, pg)); s = S()
+    same((s['items'], s['profile']['ukItems'], s['ilr']), (data['items'], BILLS, data['ilr']), 'everything else')
+    pg.goto(a.url + 'legacy.html'); pg.wait_for_timeout(700); assert f'£{now:,.0f}' in pg.locator('body').inner_text(), f'the old app shows another balance than £{now:,.0f}'
+    for t in ('wealth', 'spend'): pg.evaluate("t=>{const b=document.createElement('button');b.dataset.tab=t;document.querySelector('#app,body').appendChild(b);b.click()}", t); pg.wait_for_timeout(200)
+    same(a.errors, [], 'errors in the old app'); pg.context.close()
+    # start over: cancelling keeps everything, confirming leaves nothing of the person's behind
+    pg = a.open(data=None); pg.set_default_timeout(6000); dlg = pg.get_by_role('dialog'); pg.evaluate("t=>{localStorage.setItem('setu-v1',t);localStorage.setItem('setu-sync','{}')}", json.dumps(data)); pg.reload(); go('Settings', 'Start over'); assert dlg.get_by_text('online copy stays').count(), 'no word about the online copy'
+    press('Cancel'); same(S()['holdings'][0]['id'], 'h', 'after Cancel'); go('Settings', 'Start over'); dlg.get_by_role('button', name='Delete everything').click(); pg.get_by_role('button', name='Set up').wait_for()
+    same(pg.evaluate("Object.keys(localStorage).filter(k=>/^setu-(v1|sync)/.test(k))"), [], 'left after starting over'); pg.context.close()
+
+def data_is_recoverable(a):
+    backup_restores_everything(a); saved_data_is_never_lost(a)
+
+def _show(a, pg): a.tab(pg, 'Home'); return pg.locator('.balance-gbp').inner_text()
+
 def new_user_can_set_up(a):
     pg = a.open(data=None, w=390, h=844); pg.get_by_role('button', name='Set up').click()
     same(pg.locator('.app-bar h1').inner_text(), 'Settings', '"Set up" opens')
@@ -216,7 +274,7 @@ def opens_offline(a):
     except Exception: raise AssertionError('the app does not open without a connection')
     assert pg.locator('.balance-gbp').count(), 'the app does not open without a connection'
 
-LINES = {1: data_is_kept, 2: backup_restores_everything, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline, 10: saved_data_is_never_lost}
+LINES = {1: data_is_kept, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: opens_offline, 10: everyday_money_is_edited}
 def run(n):
     srv, url = serve()
     try:

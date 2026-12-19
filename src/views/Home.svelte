@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState, fxRate, viewMonth, dismissNudge } from '$lib/store';
+  import { appState, fxRate, openSheet, viewMonth, dismissNudge } from '$lib/store';
   import { takeHome, isScot, ukTime } from '$lib/finance';
   import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
   import { computeNudges } from '$lib/nudges';
@@ -102,6 +102,7 @@
     <p class="hero-sub">
       {B.estimated ? 'Based on estimated salary' : 'Money in this month'} {gbp(B.moneyIn)}
     </p>
+    {#if P}<button class="pay" on:click={() => openSheet('money', 'Money in', { form: 'income', month: vm })}>{B.estimated ? 'Add the salary you got' : 'Change money in'} ›</button>{/if}
 
     {#if B.toPay > 0 || isCurrentMonth}
     <div class="ahead">
@@ -309,6 +310,10 @@
     color: var(--hero-soft);
     margin-bottom: 18px;
   }
+
+  .hero-sub:has(+ .pay) { margin-bottom: 0; }
+  .pay { display: block; min-height: 44px; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--hero-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .pay:focus-visible { outline: 2px solid var(--focus-on-hero); outline-offset: 2px; border-radius: var(--r-sm); }
 
   /* Still to pay, after bills, month end */
   .ahead { background: rgba(255,255,255,.1); border-radius: var(--r-md); padding: 2px 14px; margin-bottom: 18px; }

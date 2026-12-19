@@ -45,7 +45,7 @@ try {
     document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
   }, JSON.stringify({ v: 1, profile: null, checks: {}, items: [], cats: null, holdings: F1() }));
   await ctx.route('https://api.frankfurter.dev/**', r => r.fulfill({ json: { rates: { INR: r.request().url().includes('base=USD') ? 85 : 120 }, date: '2026-12-12' } }));
-  await ctx.route('https://api.mfapi.in/**', r => r.fulfill({ status: 404, body: '' }));
+  await ctx.route('https://api.mfapi.in/**', r => r.fulfill({ json: { data: [] } }));   // the app asks for the price of the live fund; none is known, so its saved value stays
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
 
   const page = await ctx.newPage();

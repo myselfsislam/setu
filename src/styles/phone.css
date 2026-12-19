@@ -42,7 +42,7 @@
 
   /* ── Lists: one grouped card with hairlines, instead of a card per row ── */
   #setu-app .filter-row { padding-inline: var(--gutter); }
-  #setu-app .search-wrap, #setu-app .undo-bar { margin-inline: var(--gutter); }
+  #setu-app :is(.search-wrap, .undo-bar, .tools) { margin-inline: var(--gutter); }
   #setu-app .log { padding-inline: var(--gutter); }
   #setu-app .fab { right: var(--gutter); border-radius: 18px; }
 

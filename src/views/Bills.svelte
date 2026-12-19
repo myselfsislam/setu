@@ -4,7 +4,7 @@
   import { today } from '$lib/clock';
   import { gbp2, inrCompact, shortDate } from '$lib/format';
   import SumRow from '../components/SumRow.svelte';
-  import RemindersCard from '../components/RemindersCard.svelte';
+  import { loadReminders } from '$lib/lazy';
 
   $: vm = $viewMonth ?? monthKey($appState, $today);
 
@@ -134,7 +134,7 @@
   </p>
   {/if}
 
-  {#if $appState.profile}<RemindersCard />{/if}
+  {#if $appState.profile}{#await loadReminders() then Card}{#if Card}<Card />{/if}{/await}{/if}
   </div>
 
   <!-- Spacer for bottom nav -->
