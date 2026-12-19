@@ -4,7 +4,7 @@
 const UNSAFE_CHARS = /[\u0000-\u001F\u007F-\u009F‪-‮⁦-⁩​-‍﻿]/g;
 
 /** SEC-D4: NFC, strip controls/bidi/zero-width, trim, cap at `max` code points (never splits a surrogate pair).
- *  Leading = + - @ are KEPT (IND-10): every new surface renders text with `{text}`, never `{@html}`. */
+ *  Leading = + - @ are KEPT (IND-10): every new surface renders text with `{text}` interpolation only (no raw-HTML blocks). */
 export function sanitizeText(s: unknown, max = 80): string {
   const clean = String(s ?? '').normalize('NFC').replace(UNSAFE_CHARS, '').trim();
   if (clean.length <= max) return clean;

@@ -1,8 +1,11 @@
 <script lang="ts">
   import { appState, fxRate } from '$lib/store';
   import { takeHome } from '$lib/finance';
-  import { gbp } from '$lib/format';
+  import { gbp, mLabel } from '$lib/format';
+  import { dueIn, monthKey, shiftKey } from '$lib/daily';
+  import { today } from '$lib/clock';
   import type { UKItem, AppState } from '$lib/types';
+  import SecHeader from '../components/SecHeader.svelte';
   import BackupCard from '../components/BackupCard.svelte';
   import { hasData } from '$lib/backup';
 
@@ -88,12 +91,34 @@
   let editEvery: '1' | '3' | '6' | '12' = '1';
   let isNewItem = false;
 
+  // Quarterly and yearly bills: the calendar month they're next taken. Stored as the pay month that date falls in.
+  let editMonth = '';
+  $: thisMonth = $today.slice(0, 7);
+  const payMonth = (month: string, day: number) => monthKey($appState, `${month}-${String(day).padStart(2, '0')}`);
+  function nextCharge(item: UKItem): string {
+    if (!item.from || +item.every === 1) return '';
+    let m = dueIn($appState, item.from, +(item.day ?? 1)).slice(0, 7);
+    while (m < thisMonth) m = shiftKey(m, +item.every);
+    return m;
+  }
+  /** Keeps the original start when the cycle hasn't moved, so earlier months still show the bill. */
+  function fromFor(item: UKItem, every: number, day: number): string {
+    if (every === 1) return +item.every === 1 ? item.from ?? '' : '';
+    const key = payMonth(editMonth, day);
+    if (item.from && +item.every === every && item.from <= key) {
+      let k = item.from;
+      while (k < key) k = shiftKey(k, every);
+      if (k === key) return item.from;
+    }
+    return key;
+  }
+
   const uid = () => 'x' + Math.random().toString(36).slice(2, 9);
 
   function openAddItem() {
     isNewItem = true;
     editingItem = { id: uid(), name: '', amt: 0, day: 1, from: '', every: 1 };
-    editName = ''; editAmt = ''; editDay = '1'; editEvery = '1';
+    editName = ''; editAmt = ''; editDay = '1'; editEvery = '1'; editMonth = '';
   }
 
   function openEditItem(item: UKItem) {
@@ -103,18 +128,19 @@
     editAmt   = String(item.amt);
     editDay   = String(item.day ?? 1);
     editEvery = String(item.every ?? 1) as '1'|'3'|'6'|'12';
+    editMonth = nextCharge(item);
   }
 
   function saveItem() {
     const a = parseFloat(editAmt);
-    if (!editName.trim() || !(a > 0)) return;
+    if (!editName.trim() || !(a > 0) || (editEvery !== '1' && !editMonth)) return;
     const updated: UKItem = {
       id:    editingItem!.id,
       name:  editName.trim(),
       amt:   a,
       day:   parseInt(editDay)   || 1,
       every: parseInt(editEvery) as 1|3|6|12,
-      from:  editingItem!.from,
+      from:  fromFor(editingItem!, parseInt(editEvery), parseInt(editDay) || 1),
     };
     ukItems = isNewItem
       ? [...ukItems, updated]
@@ -133,7 +159,7 @@
   function ordinal(n: number) { return n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`; }
 </script>
 
-<main class="settings">
+<main class="settings" id="main" tabindex="-1">
   <div class="page-header">
     <h1 class="page-title">Settings</h1>
     {#if toast}<span class="save-toast">{toast}</span>{/if}
@@ -143,15 +169,7 @@
 
   <!-- ======= PAY ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18"/>
-        </svg>
-      </div>
-      <h2>Pay</h2>
-    </div>
+    <SecHeader title="Pay" d="M5.5 6h13A2.5 2.5 0 0 1 21 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 15.5v-7A2.5 2.5 0 0 1 5.5 6zM3 10h18" />
 
     <div class="field">
       <span class="field-label">Annual salary (before tax)</span>
@@ -199,15 +217,7 @@
 
   <!-- ======= HOUSING ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 11l8-6 8 6v8H4z"/><path d="M10 19v-5h4v5"/>
-        </svg>
-      </div>
-      <h2>Housing</h2>
-    </div>
+    <SecHeader title="Housing" d="M4 11l8-6 8 6v8H4zM10 19v-5h4v5" />
 
     <div class="row2">
       <div class="field">
@@ -232,17 +242,7 @@
 
   <!-- ======= UK BILLS ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
-          <rect x="9" y="3" width="6" height="4" rx="1"/>
-          <path d="M9 12h6M9 16h4"/>
-        </svg>
-      </div>
-      <h2>UK bills</h2>
-    </div>
+    <SecHeader title="UK bills" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M10 3h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 12h6M9 16h4" />
 
     {#if ukItems.length > 0}
     <div class="items-list">
@@ -275,15 +275,7 @@
 
   <!-- ======= SPENDING BUDGET ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>
-        </svg>
-      </div>
-      <h2>Spending budget</h2>
-    </div>
+    <SecHeader title="Spending budget" d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0" />
 
     <div class="field">
       <span class="field-label">Monthly spending budget</span>
@@ -298,15 +290,7 @@
 
   <!-- ======= INDIA ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7 5h10M7 9h10M9 5c4 0 6 1.5 6 4s-2 4-6 4l6 6"/>
-        </svg>
-      </div>
-      <h2>India</h2>
-    </div>
+    <SecHeader title="India" d="M7 5h10M7 9h10M9 5c4 0 6 1.5 6 4s-2 4-6 4l6 6" />
 
     <div class="field">
       <span class="field-label">Monthly payments in India</span>
@@ -324,16 +308,7 @@
 
   <!-- ======= PROFILE ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="4"/>
-          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
-        </svg>
-      </div>
-      <h2>Profile</h2>
-    </div>
+    <SecHeader title="Profile" d="M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 20c0-4 3.6-7 8-7s8 3 8 7" />
 
     <div class="row2">
       <div class="field">
@@ -353,16 +328,7 @@
 
   <!-- ======= ADVANCED ======= -->
   <section class="card settings-section">
-    <div class="sec-header">
-      <div class="sec-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M20 12h2M2 12h2M12 20v2M12 2v2"/>
-        </svg>
-      </div>
-      <h2>Advanced</h2>
-    </div>
+    <SecHeader title="Advanced" d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M20 12h2M2 12h2M12 20v2M12 2v2" />
     <p class="hint" style="margin-bottom:14px">
       Debts, goals, retirement planning, wealth tracking and data export are in the full settings.
     </p>
@@ -417,13 +383,26 @@
       </div>
     </div>
 
+    {#if editEvery !== '1'}
+    <div class="field" style="margin-top:14px">
+      <label class="field-label" for="bill-month">Next taken in</label>
+      <select id="bill-month" bind:value={editMonth}>
+        <option value="" disabled>Choose a month</option>
+        {#each Array.from({ length: 13 }, (_, i) => shiftKey(thisMonth, i)) as m}
+        <option value={m}>{mLabel(m)}</option>
+        {/each}
+      </select>
+      <span class="hint">Setu counts this bill only in the months it’s taken.</span>
+    </div>
+    {/if}
+
     <div class="sheet-actions">
       {#if !isNewItem}
       <button class="btn btn-sm del-btn" on:click={() => deleteItem(editingItem!.id)}>Delete</button>
       {/if}
       <button class="btn btn-ghost btn-sm" on:click={() => editingItem = null}>Cancel</button>
       <button class="btn btn-primary"
-              disabled={!editName.trim() || !(parseFloat(editAmt) > 0)}
+              disabled={!editName.trim() || !(parseFloat(editAmt) > 0) || (editEvery !== '1' && !editMonth)}
               on:click={saveItem}>
         {isNewItem ? 'Add' : 'Save'}
       </button>
@@ -469,32 +448,6 @@
   .settings-section {
     padding: 16px 18px;
     margin-bottom: 12px;
-  }
-
-  .sec-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 18px;
-  }
-  .sec-icon {
-    width: 32px; height: 32px;
-    border-radius: 8px;
-    background: var(--t-indigo);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .sec-icon svg {
-    width: 16px; height: 16px;
-    color: var(--indigo);
-  }
-  .sec-header h2 {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--ink);
-    margin: 0;
   }
 
   /* ---- Field ---- */

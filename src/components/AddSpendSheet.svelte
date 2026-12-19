@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
-  import { appState, viewMonth } from '$lib/store';
-  import { mKey } from '$lib/finance';
+  import { appState } from '$lib/store';
+  import { today as day } from '$lib/clock';
   import { cats, catColor, catIcon } from '$lib/categories';
   import type { SpendItem } from '$lib/types';
 
@@ -14,7 +14,6 @@
   }>();
 
   $: allCats = cats($appState);
-  $: vm = $viewMonth ?? mKey($appState);
 
   let amt = '';
   let note = '';
@@ -22,7 +21,7 @@
   let dateStr = '';
   let amtEl: HTMLInputElement;
 
-  $: today = new Date().toISOString().slice(0, 10);
+  $: today = $day;
 
   onMount(() => {
     if (editItem) {

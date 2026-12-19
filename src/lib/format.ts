@@ -35,3 +35,11 @@ export function shortDate(d: string): string {
   const dt = new Date(d + 'T12:00');
   return `${dt.getDate()} ${MONTHS[dt.getMonth()]}`;
 }
+
+/** Format YYYY-MM-DD as "5 Apr 2027" (ux-strategy §8: {d Mon yyyy}). String-only: no Date, so no zone shift. */
+export function longDate(d: string): string {
+  return `${+d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+}
+
+/** Sign glyph used by return lines: + or − (U+2212). */
+export const signOf = (n: number): string => (n >= 0 ? '+' : '−');

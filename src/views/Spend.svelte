@@ -1,35 +1,20 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth } from '$lib/store';
-  import { mKey, addMonths } from '$lib/finance';
+  import { addDays, monthKey } from '$lib/daily';
+  import { today } from '$lib/clock';
+  import MonthBar from '../components/MonthBar.svelte';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv } from '$lib/categories';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
   import type { SpendItem } from '$lib/types';
 
   // ---- Month ----
-  $: vm = $viewMonth ?? mKey($appState);
-  $: isCurrentMonth = vm === mKey($appState);
+  $: vm = $viewMonth ?? monthKey($appState, $today);
+  $: isCurrentMonth = vm === monthKey($appState, $today);
 
-  function prevMonth() { viewMonth.set(addMonths(vm, -1)); }
-  function nextMonth() {
-    const next = addMonths(vm, 1);
-    if (next <= mKey($appState)) viewMonth.set(next === mKey($appState) ? null : next);
-  }
 
   // ---- Items for this month ----
-  $: startDay = $appState.profile?.startDate ?? $appState.startDate;
-
-  function pKey(date: string): string {
-    // port of pKey(date) from legacy — pay-day aware month key
-    const pd = $appState.profile?.payday ?? 1;
-    if (pd <= 1) return date.slice(0, 7);
-    const d = new Date(date + 'T12:00');
-    if (d.getDate() >= pd) return date.slice(0, 7);
-    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-    return prev.toISOString().slice(0, 7);
-  }
-
-  $: allMonthItems = $appState.items.filter(x => pKey(x.date) === vm);
+  $: allMonthItems = $appState.items.filter(x => monthKey($appState, x.date) === vm);
   $: spendItems = allMonthItems.filter(x => !isInv(x));
   $: investItems = allMonthItems.filter(x => isInv(x));
 
@@ -115,10 +100,8 @@
 
   // ---- Date label ----
   function dayLabel(d: string): string {
-    const today = new Date().toISOString().slice(0, 10);
-    if (d === today) return 'Today';
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    if (d === yesterday) return 'Yesterday';
+    if (d === $today) return 'Today';
+    if (d === addDays($today, -1)) return 'Yesterday';
     return new Date(d + 'T12:00').toLocaleDateString('en-GB', {
       weekday: 'short', day: 'numeric', month: 'short',
     });
@@ -129,21 +112,10 @@
   $: investPct = Math.min(100 - spentPct, totalBudget > 0 ? (totalInvest / totalBudget) * 100 : 0);
 </script>
 
-<main class="spend">
+<main class="spend" id="main" tabindex="-1">
 
   <!-- Month bar -->
-  <div class="month-bar">
-    <button class="month-btn" on:click={prevMonth} aria-label="Previous month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <span class="month-label">{mLabel(vm)}</span>
-    <button class="month-btn" on:click={nextMonth} disabled={isCurrentMonth}
-            aria-label="Next month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-    </button>
-  </div>
+  <MonthBar />
 
   <!-- Summary card -->
   <div class="summary card">
@@ -310,22 +282,6 @@
     padding-bottom: 0;
   }
 
-  /* Month bar — shared pattern with Home */
-  .month-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px 8px;
-  }
-  .month-label { font-size: 14px; font-weight: 600; color: var(--soft); }
-  .month-btn {
-    width: 32px; height: 32px; border-radius: 50%;
-    display: grid; place-items: center; color: var(--soft);
-    transition: background .12s;
-  }
-  .month-btn:hover  { background: var(--rule); }
-  .month-btn:disabled { opacity: .3; pointer-events: none; }
-  .month-btn svg { width: 18px; height: 18px; }
 
   /* Summary card */
   .summary {

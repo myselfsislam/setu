@@ -37,14 +37,13 @@ export function restore(next: AppState): void {
   location.reload();
 }
 
-/** Download the state as setu-backup-YYYY-MM-DD.json. Returns false if downloads aren't available. */
-export function download(s: AppState): boolean {
+/** Hand the user a file. Returns false if downloads aren't available. */
+export function saveFile(name: string, text: string, type: string): boolean {
   try {
-    const blob = new Blob([JSON.stringify(s)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `setu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -54,3 +53,7 @@ export function download(s: AppState): boolean {
     return false;
   }
 }
+
+/** Download the state as setu-backup-YYYY-MM-DD.json. Returns false if downloads aren't available. */
+export const download = (s: AppState): boolean =>
+  saveFile(`setu-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(s), 'application/json');

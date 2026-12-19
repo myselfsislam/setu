@@ -1,0 +1,9 @@
+{
+  "src/lib/categories.ts :: Conversion of type 'Record<string, number>' to type '{ k: string; label: string; budget: number; }[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.": 1,
+  "src/lib/finance.ts :: 'x.pay' is possibly 'undefined'.": 2,
+  "src/lib/finance.ts :: Argument of type 'number' is not assignable to parameter of type 'string'.": 2,
+  "src/lib/finance.ts :: Conversion of type 'Record<string, BillPayment>' to type 'Record<string, Record<string, { st: string; amt?: number | undefined; }>>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.": 1,
+  "src/lib/finance.ts :: Conversion of type '{ [x: string]: BillPayment; }' to type 'Record<string, Record<string, { st: string; amt?: number | undefined; }>>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.": 1,
+  "src/lib/finance.ts :: Type 'Record<string, Record<string, { st: string; amt?: number | undefined; }>>' is not assignable to type 'Record<string, BillPayment>'.": 1,
+  "src/lib/finance.ts :: Type 'number' is not assignable to type 'string'.": 1
+}

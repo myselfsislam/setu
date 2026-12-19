@@ -1,16 +1,50 @@
 <script lang="ts">
-  import { derived } from 'svelte/store';
   import { appState, fxRate, viewMonth, dismissNudge } from '$lib/store';
-  import { mKey, addMonths, bankParts, computeNudges, ukTime } from '$lib/finance';
+  import { computeNudges, takeHome, ukTime } from '$lib/finance';
+  import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
+  import { cats } from '$lib/categories';
+  import { today } from '$lib/clock';
+  import MonthBar from '../components/MonthBar.svelte';
   import { activeTab } from '$lib/store';
-  import { gbp, inrCompact, mLabel } from '$lib/format';
+  import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
+  import TodayCard from '../components/TodayCard.svelte';
   import NudgeCard from '../components/NudgeCard.svelte';
 
   // Reactive: current month key
-  $: vm = $viewMonth ?? mKey($appState);
+  $: vm = $viewMonth ?? monthKey($appState, $today);
 
   // Reactive: computed bank state
-  $: B = bankParts($appState, vm, $fxRate);
+  $: P = $appState.profile;
+  // Blank pension means 5%, as Settings says
+  $: estPay = P?.salary ? takeHome(P.salary, P.pension === '' || P.pension == null ? 5 : Number(P.pension) || 0, P.scot).month : 0;
+  $: B = balance($appState, vm, $fxRate, $today, estPay);
+  $: budget = cats($appState).reduce((t, c) => t + (+c.budget || 0), 0);
+  $: T = todayStats($appState, $today, budget);
+  $: afterBills = B.bank - B.toPay;
+  $: nextBill = B.toPayList[0];
+
+  type Row = [label: string, amount: number, bill?: boolean];
+  $: rows = ([
+    [B.estimated ? 'Estimated salary' : 'Salary credited', B.salary],
+    B.carry && ['+ Carried from last month', B.carry],
+    B.other && ['+ Other money in', B.other],
+    ...(B.bills.length ? B.bills.map(b => ['− ' + b.name, b.amtGBP, true]) : [['− Bills paid from UK money', 0]]),
+    ['− Spending logged', B.spent],
+    B.inv && ['− Investments logged', B.inv],
+    B.adj && [(B.adj < 0 ? '−' : '+') + ' Adjustment', Math.abs(B.adj)],
+  ] as (Row | 0)[]).filter((r): r is Row => !!r);
+  $: metrics = ([['Bills paid', B.paid, 'bills'], ['Spent', B.spent, 'spent'], ['Invested', B.inv, 'invest'], ['Still to pay', B.toPay, 'due']] as [string, number, string][])
+    .filter(m => m[2] !== 'invest' || m[1] > 0);
+
+  // "Doesn't match your bank?"
+  let actual = '';
+  $: actualNum = actual.trim() === '' ? NaN : Number(actual.replace(/[£,\s]/g, '').replace('−', '-'));
+  function saveActual() {
+    if (!Number.isFinite(actualNum)) return;
+    appState.update(s => matchBank(s, vm, B.bank, actualNum));
+    actual = '';
+  }
+  const clearAdj = () => appState.update(s => matchBank(s, vm, 0, null));
 
   // Reactive: nudges (only show first undismissed)
   $: allNudges = computeNudges($appState, vm, $fxRate);
@@ -22,14 +56,8 @@
   let reconOpen = false;
 
   // Month navigation
-  function prevMonth() { viewMonth.set(addMonths(vm, -1)); }
-  function nextMonth() {
-    const next = addMonths(vm, 1);
-    const current = mKey($appState);
-    if (next <= current) viewMonth.set(next === current ? null : next);
-  }
 
-  $: isCurrentMonth = vm === mKey($appState);
+  $: isCurrentMonth = vm === monthKey($appState, $today);
 
   // Nothing saved on this device at all (fresh browser, new phone, or home-screen app with its own storage)
   $: isEmpty = !$appState.profile && !($appState.items?.length) && !($appState.holdings?.length);
@@ -55,28 +83,14 @@
   $: billsPct  = Math.min(100, (B.paid  / total) * 100);
   $: spentPct  = Math.min(100, (B.spent / total) * 100);
   $: invPct    = Math.min(100, (B.inv   / total) * 100);
-  $: leftPct   = Math.max(0, 100 - billsPct - spentPct - invPct);
+  $: duePct    = Math.min(Math.max(0, 100 - billsPct - spentPct - invPct), (B.toPay / total) * 100);
+  $: leftPct   = Math.max(0, 100 - billsPct - spentPct - invPct - duePct);
 </script>
 
-<main class="home">
+<main class="home" id="main" tabindex="-1">
 
   <!-- Month navigation bar -->
-  <div class="month-bar">
-    <button class="month-btn" on:click={prevMonth} aria-label="Previous month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M15 18l-6-6 6-6" />
-      </svg>
-    </button>
-    <span class="month-label">{mLabel(vm)}</span>
-    <button class="month-btn" on:click={nextMonth} aria-label="Next month"
-            disabled={isCurrentMonth}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9 18l6-6-6-6" />
-      </svg>
-    </button>
-  </div>
+  <MonthBar />
 
   <!-- Hero card -->
   <div class="hero">
@@ -91,55 +105,50 @@
       {B.estimated ? 'Based on estimated salary' : 'Money in this month'} {gbp(B.moneyIn)}
     </p>
 
+    {#if B.toPay > 0 || isCurrentMonth}
+    <div class="ahead">
+      <button class="ahead-row" on:click={() => activeTab.set('bills')} data-testid="still-to-pay">
+        <span>Still to pay{#if nextBill}<small>{B.toPayList.length} bill{B.toPayList.length === 1 ? '' : 's'} · {nextBill.due < $today ? 'overdue' : 'next'}: {nextBill.name}, {shortDate(nextBill.due)}</small>{:else}<small>No UK bills left this month</small>{/if}</span>
+        <b>{gbp(B.toPay)} <i aria-hidden="true">›</i></b>
+      </button>
+      <div class="ahead-row">
+        <span>After those bills</span><b data-testid="after-bills">{gbp(afterBills)}</b>
+      </div>
+      {#if isCurrentMonth}
+      <div class="ahead-row">
+        <span>Likely at month end<small>{T.paced ? 'If you keep spending at this pace' : 'If you spend the rest of your budget'}</small></span>
+        <b data-testid="month-end">{gbp(afterBills - T.toCome)}</b>
+      </div>
+      {/if}
+    </div>
+    {/if}
+
     <!-- Progress bar -->
     <div class="progress" role="progressbar" aria-label="Month breakdown">
       <div class="progress-seg bills"  style="width:{billsPct}%"  title="Bills {gbp(B.paid)}"></div>
       <div class="progress-seg spent"  style="width:{spentPct}%"  title="Spending {gbp(B.spent)}"></div>
       <div class="progress-seg invest" style="width:{invPct}%"    title="Invested {gbp(B.inv)}"></div>
+      <div class="progress-seg due"    style="width:{duePct}%"    title="Still to pay {gbp(B.toPay)}"></div>
       <div class="progress-seg left"   style="width:{leftPct}%"   title="Remaining"></div>
     </div>
 
     <!-- Metric row -->
     <div class="metrics">
+      {#each metrics as [label, v, c]}
       <div class="metric">
-        <span class="metric-dot bills"></span>
+        <span class="metric-dot {c}"></span>
         <div>
-          <div class="metric-label">Bills paid</div>
-          <div class="metric-val">{gbp(B.paid)}</div>
-          <div class="metric-inr">{inrCompact(B.paid * $fxRate)}</div>
+          <div class="metric-label">{label}</div>
+          <div class="metric-val">{gbp(v)}</div>
+          <div class="metric-inr">{inrCompact(v * $fxRate)}</div>
         </div>
       </div>
-      <div class="metric">
-        <span class="metric-dot spent"></span>
-        <div>
-          <div class="metric-label">Spent</div>
-          <div class="metric-val">{gbp(B.spent)}</div>
-          <div class="metric-inr">{inrCompact(B.spent * $fxRate)}</div>
-        </div>
-      </div>
-      {#if B.inv > 0}
-      <div class="metric">
-        <span class="metric-dot invest"></span>
-        <div>
-          <div class="metric-label">Invested</div>
-          <div class="metric-val">{gbp(B.inv)}</div>
-          <div class="metric-inr">{inrCompact(B.inv * $fxRate)}</div>
-        </div>
-      </div>
-      {/if}
-      <div class="metric">
-        <span class="metric-dot left"></span>
-        <div>
-          <div class="metric-label">In bank</div>
-          <div class="metric-val">{gbp(B.bank)}</div>
-          <div class="metric-inr">{inrCompact(B.bank * $fxRate)}</div>
-        </div>
-      </div>
+      {/each}
     </div>
 
     <!-- Reconciliation toggle -->
     <button class="recon-toggle" on:click={() => reconOpen = !reconOpen}>
-      How is this worked out?
+      {isCurrentMonth ? 'Doesn’t match your bank?' : 'How is this worked out?'}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            stroke-linecap="round" stroke-linejoin="round"
            style="transform: rotate({reconOpen ? 180 : 0}deg); transition: transform .2s">
@@ -153,54 +162,35 @@
   <div class="recon-wrap">
     <table class="recon">
       <tbody>
+        {#each rows as [label, v, isBill]}
         <tr>
-          <th>{B.estimated ? 'Estimated salary' : 'Salary credited'}</th>
-          <td>{gbp(B.sal)}</td>
-        </tr>
-        {#if B.carry}
-        <tr>
-          <th>+ Carried from last month</th>
-          <td>{gbp(B.carry)}</td>
-        </tr>
-        {/if}
-        {#each B.paidList as line}
-        <tr>
-          <th>− {line.c.name}</th>
-          <td class="dual">
-            <span>{gbp(line.amt)}</span>
-            <span class="inr-sm">{inrCompact(line.amt * $fxRate)}</span>
-          </td>
+          <th>{label}</th>
+          <td class:dual={isBill}>{gbp(v)}{#if isBill}<span class="inr-sm">{inrCompact(v * $fxRate)}</span>{/if}</td>
         </tr>
         {/each}
-        {#if B.paidList.length === 0}
-        <tr>
-          <th>− Bills paid from UK money</th>
-          <td>{gbp(0)}</td>
-        </tr>
-        {/if}
-        <tr>
-          <th>− Spending logged</th>
-          <td>{gbp(B.spent)}</td>
-        </tr>
-        {#if B.inv}
-        <tr>
-          <th>− Investments logged</th>
-          <td>{gbp(B.inv)}</td>
-        </tr>
-        {/if}
-        {#if B.adj}
-        <tr>
-          <th>{B.adj < 0 ? '−' : '+'} Adjustment</th>
-          <td>{gbp(Math.abs(B.adj))}</td>
-        </tr>
-        {/if}
         <tr class="total">
           <th>= In your bank now</th>
           <td>{gbp(B.bank)}</td>
         </tr>
       </tbody>
     </table>
+    {#if isCurrentMonth}
+    <form class="match" on:submit|preventDefault={saveActual}>
+      <label for="actual-bal">What does your bank app say?</label>
+      <div class="match-row">
+        <span aria-hidden="true">£</span>
+        <input id="actual-bal" type="text" inputmode="decimal" autocomplete="off" placeholder={gbp2(Math.max(0, B.bank)).slice(1)} bind:value={actual} />
+        <button class="btn btn-primary btn-sm" disabled={!Number.isFinite(actualNum)}>Match</button>
+      </div>
+      <p class="match-note">Setu adds the difference as an adjustment for this month. Nothing else changes.
+        {#if B.adj}<button type="button" class="match-clear" on:click={clearAdj}>Remove adjustment</button>{/if}</p>
+    </form>
+    {/if}
   </div>
+  {/if}
+
+  {#if isCurrentMonth && !isEmpty}
+  <TodayCard {T} {budget} ownBudget={!!$appState.cats || !!P?.everyday} />
   {/if}
 
   <!-- Time in the UK -->
@@ -273,32 +263,6 @@
     width: 100%;
   }
 
-  /* Month bar */
-  .month-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px 8px;
-    gap: 8px;
-  }
-
-  .month-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--soft);
-    letter-spacing: .02em;
-  }
-
-  .month-btn {
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    display: grid; place-items: center;
-    color: var(--soft);
-    transition: background .12s;
-  }
-  .month-btn:hover { background: var(--rule); }
-  .month-btn:disabled { opacity: .3; pointer-events: none; }
-  .month-btn svg { width: 18px; height: 18px; }
 
   /* Hero */
   .hero {
@@ -345,6 +309,18 @@
     margin-bottom: 18px;
   }
 
+  /* Still to pay, after bills, month end */
+  .ahead { background: rgba(255,255,255,.1); border-radius: var(--r-md); padding: 2px 14px; margin-bottom: 18px; }
+  .ahead-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px;
+    padding: 8px 0; text-align: left; font-size: 14px; color: var(--hero-ink);
+  }
+  .ahead-row + .ahead-row { border-top: 1px solid rgba(255,255,255,.12); }
+  .ahead-row small { display: block; font-size: 12px; color: var(--hero-soft-strong); }
+  .ahead-row b { white-space: nowrap; font-weight: 700; }
+  .ahead-row i { font-style: normal; }
+  button.ahead-row:focus-visible { outline: 2px solid var(--focus-on-hero); outline-offset: 2px; border-radius: var(--r-sm); }
+
   /* Progress bar */
   .progress {
     display: flex;
@@ -360,6 +336,7 @@
   .progress-seg.bills  { background: #F87171; }
   .progress-seg.spent  { background: #FBBF24; }
   .progress-seg.invest { background: #34D399; }
+  .progress-seg.due    { background: #C4B5FD; }
   .progress-seg.left   { background: rgba(255,255,255,.35); }
 
   /* Metrics */
@@ -387,7 +364,7 @@
   .metric-dot.bills  { background: #F87171; }
   .metric-dot.spent  { background: #FBBF24; }
   .metric-dot.invest { background: #34D399; }
-  .metric-dot.left   { background: rgba(255,255,255,.5); }
+  .metric-dot.due    { background: #C4B5FD; }
 
   .metric-label { font-size: 11px; color: var(--hero-soft); font-weight: 500; }
   .metric-val   { font-size: 15px; font-weight: 700; line-height: 1.2; }
@@ -445,6 +422,17 @@
 
   .recon tr.total th,
   .recon tr.total td { font-weight: 700; color: var(--ink); font-size: 15px; }
+
+  /* Match your bank */
+  .match { padding: 14px 18px; border-top: 1px solid var(--rule); font-size: 14px; }
+  .match label { display: block; font-weight: 600; margin-bottom: 8px; }
+  .match-row { display: flex; align-items: center; gap: 8px; }
+  .match-row input {
+    flex: 1; min-width: 0; padding: 9px 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg);
+    border: 1.5px solid var(--field-border); border-radius: var(--r-sm);
+  }
+  .match-note { font-size: 12.5px; color: var(--text-2); margin-top: 8px; }
+  .match-clear { color: var(--accent-ink); font-weight: 600; text-decoration: underline; }
 
   .dual { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
   .inr-sm { font-size: 11px; color: var(--soft); font-weight: 400; }

@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// Daily loop in a real browser against the PRODUCTION build: Today card, balance / still to pay / match your bank,
+// yearly bills, reminders file, and the balance compared with legacy.html on the same data. Clock frozen at Sat 19 Dec 2026.
+// Prereq: `npm run build`. Usage: node tests/smoke/daily.mjs   (DIST= another build folder, SHOTS= save screenshots, BROWSER=webkit|firefox)
+import { spawn } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import * as pw from 'playwright-core';
+
+const PORT = Number(process.env.SMOKE_PORT || 4318), BASE = `http://localhost:${PORT}/setu/`, SHOTS = process.env.SHOTS;
+const args = ['vite', 'preview', '--config', 'vite.config.ts', '--port', String(PORT), '--strictPort'];
+if (process.env.DIST) args.push('--outDir', process.env.DIST);
+const server = spawn('npx', args, { stdio: 'ignore' });
+process.on('exit', () => server.kill('SIGTERM'));
+
+const seed = {
+  v: 1, checks: {}, cats: null, startDate: '2026-11-01', holdings: [],
+  profile: { name: 'Test', salary: 55000, pension: 5, payday: 1, fx: 125, rent: 1000, rentDay: 1, everyday: 600, moved: '2025-01-10',
+    ukItems: [{ id: 'ct', name: 'Council tax', amt: 150, day: 22, every: 1, from: '' }, { id: 'car', name: 'Car insurance', amt: 600, day: 10, every: 12, from: '2026-03' }],
+    indiaItems: [{ id: 'fam', name: 'Family', amt: 25000, kind: 'cost', src: 'uk', day: 5 }, { id: 'lic', name: 'LIC', amt: 5000, kind: 'cost', src: 'in', day: 5 }] },
+  items: [{ id: 'a', date: '2026-12-02', cat: 'groceries', amt: 470, note: 'Shop' }, { id: 'b', date: '2026-12-19', cat: 'eating', amt: 4, note: 'Coffee' }, { id: 'c', date: '2026-12-15', cat: 'transport', amt: 36 }],
+  months: { '2026-12': { salary: 3400, carry: 100 } }, credits: [{ id: 'cr', date: '2026-12-03', amt: 25, type: 'refund' }],
+};
+const problems = [];
+let browser, step = 'start';
+try {
+  for (let i = 0; ; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* not yet */ } assert.ok(i < 100, 'preview did not start'); await sleep(150); }
+  browser = await pw[process.env.BROWSER || 'chromium'].launch();
+  const open = async (data, opts = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/London', locale: 'en-GB', acceptDownloads: true, serviceWorkers: 'block', ...opts });
+    ctx.setDefaultTimeout(6000);
+    await ctx.addInitScript(d => { if (!localStorage.getItem('setu-v1')) localStorage.setItem('setu-v1', d); }, JSON.stringify(data));
+    await ctx.route(u => u.hostname !== 'localhost', r => (r.request().url().includes('frankfurter') ? r.fulfill({ json: { rates: { INR: 125 }, date: '2026-12-18' } }) : r.fulfill({ status: 200, contentType: 'text/css', body: '' })));
+    const page = await ctx.newPage();
+    await page.clock.install({ time: new Date('2026-12-19T10:00:00Z') });
+    page.on('pageerror', e => problems.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+    return page;
+  };
+  const page = await open(seed);
+  const tid = async id => (await page.getByTestId(id).textContent()).trim().replace(/\s+/g, ' ');
+  const shot = async (name, p = page) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
+  const tab = n => page.getByRole('tab', { name: n }).click();
+  const hero = () => page.locator('.balance-gbp').textContent();
+
+  step = 'balance';
+  await page.goto(BASE);
+  // 3400 + 100 + 25 - rent 1000 - family 200 - spent 510; council tax £150 still to come; car insurance is not a December bill
+  assert.equal(await hero(), '£1,815');
+  assert.match(await tid('still-to-pay'), /1 bill · next: Council tax, 22 Dec.*£150/);
+  assert.equal(await tid('after-bills'), '£1,665');
+  assert.equal(await tid('month-end'), '£1,343'); // £510 over 19 days, 12 days to go
+
+  step = 'same balance as the legacy app';
+  const old = await open(seed);
+  await old.goto(BASE + 'legacy.html');
+  const legacy = await old.evaluate(() => { try { const b = bankParts(mKey()); return { bank: b.bank, due: billsFor(mKey()).dueUK }; } catch { return null; } });
+  const legacyText = legacy ? null : await old.locator('body').innerText();
+  if (legacy) { assert.ok(Math.abs(legacy.bank - 1815) < 0.01, 'legacy bank ' + legacy.bank); assert.ok(Math.abs(legacy.due - 150) < 0.01); }
+  else assert.match(legacyText, /£1,815/, 'legacy shows the same balance');
+  problems.length = 0; // legacy.html's own console noise is not under test
+  await old.context().close();
+
+  step = 'today card';
+  // £600 budget, £506 spent before today, 13 days left: £7.23 a day, £4 spent
+  assert.equal(await tid('today-left'), '£3.23 left for today');
+  assert.match(await tid('today-spent'), /^£4.00 spent today/);
+  await shot('home-390');
+  await page.getByRole('button', { name: '+ Add spending' }).click();
+  await page.getByLabel('Amount in pounds').fill('10');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  assert.equal(await tid('today-left'), '£6.77 over for today');
+  assert.equal(await hero(), '£1,805');
+
+  step = 'match your bank';
+  await page.getByRole('button', { name: /Doesn’t match your bank/ }).click();
+  await page.getByLabel('What does your bank app say?').fill('1,700.50');
+  await shot('home-match-390');
+  await page.getByRole('button', { name: 'Match', exact: true }).click();
+  assert.equal(await hero(), '£1,701');
+  await page.getByRole('button', { name: 'Remove adjustment' }).click();
+  assert.equal(await hero(), '£1,805');
+
+  step = 'ticking a bill moves the balance';
+  await page.getByTestId('still-to-pay').click();
+  await page.getByRole('button', { name: 'Mark as paid: Council tax' }).click();
+  await tab('Home');
+  assert.equal(await hero(), '£1,655');
+  assert.match(await tid('still-to-pay'), /No UK bills left this month.*£0/);
+  await tab('Bills');
+  await page.getByRole('button', { name: 'Mark as unpaid: Council tax' }).click();
+
+  step = 'reminders';
+  await page.getByText('Log my spending, every day').click();
+  await shot('bills-390');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save calendar file' }).click()]);
+  assert.equal(dl.suggestedFilename(), 'setu-reminders.ics');
+  const ics = readFileSync(await dl.path(), 'utf8');
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length, 7); // rent, council tax, car, family, LIC, pay day, daily
+  assert.match(ics, /DTSTART;VALUE=DATE:20261222\r\n[^]*?SUMMARY:Council tax due/);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270310\r\nRRULE:FREQ=MONTHLY;INTERVAL=12/);
+  if (SHOTS) await dl.saveAs(`${SHOTS}/setu-reminders.ics`);
+
+  step = 'yearly bill asks for its month';
+  await tab('Settings');
+  await page.getByRole('button', { name: 'Add a bill' }).click();
+  await page.getByPlaceholder('e.g. Council Tax, Netflix').fill('TV licence');
+  await page.getByRole('dialog').locator('input[type=number]').fill('180');
+  await page.getByRole('dialog').locator('select').nth(1).selectOption('12');
+  const add = page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true });
+  assert.ok(await add.isDisabled(), 'needs a month first');
+  await page.getByLabel('Next taken in').selectOption('2027-02');
+  await shot('settings-bill-390');
+  await add.click();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('setu-v1')).profile.ukItems);
+  assert.equal((await saved()).find(x => x.name === 'TV licence').from, '2027-02');
+  await page.getByRole('button', { name: /Car insurance/ }).click(); // open and save unchanged: earlier months must not move
+  assert.equal(await page.getByLabel('Next taken in').inputValue(), '2027-03');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  assert.equal((await saved()).find(x => x.id === 'car').from, '2026-03');
+
+  step = 'midnight';
+  await tab('Home');
+  await page.clock.runFor(15 * 3600_000);
+  assert.match(await tid('today-spent'), /^£0.00 spent today/);
+
+  step = 'past months, flagged bills, empty device, widths, dark';
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  assert.equal(await page.getByTestId('today-left').count(), 0);
+  await page.getByRole('button', { name: 'Next month' }).click();
+  const flagged = await open({ ...seed, profile: { ...seed.profile, payday: 25, ukItems: [{ id: 'x', name: 'Boiler', amt: 90, day: 3, every: 12, from: '' }] } }, { colorScheme: 'dark' });
+  await flagged.goto(BASE);
+  await shot('home-dark-390', flagged);
+  for (const w of [320, 375, 768, 1280, 1920]) {
+    await flagged.setViewportSize({ width: w, height: 900 });
+    for (const t of ['Home', 'Bills', 'Spending', 'Settings']) {
+      await flagged.getByRole('tab', { name: t }).click();
+      const over = await flagged.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(over <= 0, `${t} scrolls sideways at ${w}px by ${over}px`);
+      if (w === 1280) await shot(`${t.toLowerCase()}-dark-1280`, flagged);
+    }
+  }
+  await flagged.getByRole('tab', { name: 'Bills' }).click();
+  assert.match(await flagged.getByTestId('bills-no-month').textContent(), /Boiler: not counted yet/);
+  const empty = await open({ v: 1, profile: null, checks: {}, items: [], cats: null });
+  await empty.goto(BASE);
+  await empty.getByText('Already use Setu?').waitFor();
+  assert.equal(await empty.getByTestId('today-left').count(), 0);
+  assert.deepEqual(problems, []);
+  console.log(`smoke daily: PASS (legacy comparison by ${legacy ? 'value' : 'page text'})`);
+} catch (e) {
+  console.error(`smoke daily: FAIL at step "${step}"\n`, e?.message ?? e, problems);
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  server.kill('SIGTERM');
+}

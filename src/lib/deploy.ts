@@ -16,3 +16,11 @@ export function sheetFailure(online: boolean, attempt: number, probe: DeployProb
   if (probe === 'same') return 'failed';
   return attempt >= 2 ? 'stale' : 'failed';
 }
+
+/** The same-origin chunk URL named in a failed dynamic import's error message, or null. Chromium ("Failed to fetch
+ *  dynamically imported module: <url>") and Firefox ("error loading dynamically imported module: <url>") name it;
+ *  WebKit does not, and WebKit re-fetches a failed import anyway. Only /assets/*.js on `origin` is accepted. */
+export function failedChunkUrl(err: unknown, origin: string): string | null {
+  const m = /(https?:\/\/[^\s'"]+?\/assets\/[\w.-]+\.js)(?![\w.-])/.exec(String((err as { message?: unknown })?.message ?? ''));
+  return m && m[1].startsWith(origin + '/') ? m[1] : null;
+}

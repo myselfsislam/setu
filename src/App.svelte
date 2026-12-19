@@ -12,6 +12,14 @@
 
   let restoredMsg = false;
 
+  // Skip link: the active view root carries id="main" tabindex="-1".
+  function focusMain(e: MouseEvent) {
+    const m = document.getElementById('main');
+    if (!m) return;
+    e.preventDefault();
+    m.focus();
+  }
+
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
     refreshFx();
@@ -38,6 +46,10 @@
 </script>
 
 <div id="setu-app">
+  <a class="skip" href="#main" on:click={focusMain}>Skip to content</a>
+  <!-- Nav before the views (L-14). At 375 the bar is position:fixed, so DOM order is pixel-neutral. -->
+  <BottomNav />
+
   {#if $activeTab === 'home'}
     <HomeView />
   {:else if $activeTab === 'spend'}
@@ -53,8 +65,6 @@
   {/if}
 
   {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}
-
-  <BottomNav />
 </div>
 
 <style>
@@ -69,5 +79,20 @@
     bottom: calc(var(--nav-h) + var(--safe-b) + 14px); z-index: 120;
     background: var(--ink); color: var(--card); font-size: 14px; font-weight: 600;
     padding: 10px 16px; border-radius: 50px; box-shadow: var(--shadow-md); white-space: nowrap;
+  }
+  /* Shell (ADR-003, design-system §4.1): one nav DOM; 768–1023 rail, ≥1024 side nav. Mobile untouched. */
+  @media (min-width: 768px) {
+    #setu-app {
+      display: grid;
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
+      grid-auto-rows: min-content;
+      align-items: start;
+    }
+    #setu-app > :global(:not(.nav-shell):not(.skip):not(.restored)) { grid-column: 2; grid-row: 1; min-width: 0; }
+    .restored { bottom: var(--s-6); left: calc(50% + var(--rail-w) / 2); }
+  }
+  @media (min-width: 1024px) {
+    #setu-app { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
+    .restored { left: calc(50% + var(--nav-w) / 2); }
   }
 </style>

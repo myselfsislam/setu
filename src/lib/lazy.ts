@@ -1,0 +1,71 @@
+// The ONLY place that dynamically imports IsaSheet / ImportSheet (ADR-006). Eager and tiny.
+import type { DeployProbe, SheetKind } from './types.ts';
+import { entryOf, failedChunkUrl } from './deploy.ts';
+
+export { entryOf, sheetFailure } from './deploy.ts';
+
+type SheetModule = { default: unknown };
+const LOADERS: Record<SheetKind, () => Promise<SheetModule>> = {
+  isa: () => import('../components/IsaSheet.svelte'),
+  import: () => import('../components/ImportSheet.svelte'),
+};
+const cache = new Map<SheetKind, Promise<SheetModule>>();
+const failedBefore = new Set<SheetKind>();
+
+/** One cached promise per kind; a rejection clears it so Retry re-imports (L-15b).
+ *  Chromium 160 caches a failed dynamic import in its module map, so re-importing the same URL never touches the
+ *  network again (found by the golden-path smoke test, 2026-12-13). On a repeat failure we therefore import the same
+ *  chunk under a cache-busting query. The Vite loader runs first, so the sheet's CSS preload is retried too; the
+ *  chunk's own imports resolve to the already-loaded app chunk, so no state is duplicated. */
+export function loadSheet(kind: SheetKind): Promise<SheetModule> {
+  let p = cache.get(kind);
+  if (!p) {
+    p = LOADERS[kind]()
+      .catch((e: unknown) => {
+        const url = failedBefore.has(kind) ? failedChunkUrl(e, location.origin) : null;
+        if (!url) throw e;
+        return import(/* @vite-ignore */ `${url}?retry=${Date.now()}`) as Promise<SheetModule>;
+      })
+      .then(m => { failedBefore.delete(kind); return m; }, (e: unknown) => {
+        failedBefore.add(kind);
+        cache.delete(kind);
+        throw e;
+      });
+    cache.set(kind, p);
+  }
+  return p;
+}
+
+let prefetched = false;
+/** Once, on idle, after Wealth first renders. Failures are silent; a tap retries. */
+export function prefetchSheets(): void {
+  if (prefetched || typeof window === 'undefined') return;
+  prefetched = true;
+  const run = () => { for (const k of ['isa', 'import'] as const) loadSheet(k).catch(() => {}); };
+  const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(run, { timeout: 3000 }); else setTimeout(run, 1500);
+}
+
+/** Q12: cache-busted GET of this page; 'new' if the live index.html names a different entry chunk. */
+export async function probeDeploy(signal?: AbortSignal): Promise<DeployProbe> {
+  try {
+    const own = document.querySelector('script[type="module"][src*="/assets/"]')?.getAttribute('src') ?? null;
+    const t = AbortSignal.timeout(3000), sig = signal ? AbortSignal.any([signal, t]) : t;
+    const r = await fetch(location.pathname + '?deploy-probe=' + Date.now(), { cache: 'no-store', signal: sig });
+    if (!r.ok) return 'unknown';
+    const live = entryOf(await r.text());
+    if (!live || !own) return 'unknown';
+    return live === own.replace(/^https?:\/\/[^/]+/, '') ? 'same' : 'new';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/** Keep a failed sheet chunk preload from becoming a page error (REG-9); loadSheet's rejection handles it. */
+export function installPreloadGuard(): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('vite:preloadError', (e: Event) => {
+    const msg = String((e as Event & { payload?: { message?: string } }).payload?.message ?? '');
+    if (/IsaSheet|ImportSheet/.test(msg)) e.preventDefault();
+  });
+}

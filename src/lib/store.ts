@@ -1,5 +1,5 @@
 import { writable, derived } from 'svelte/store';
-import type { AppState, CommitResult, FxMeta, Tab, UndoResult, UndoToken } from './types';
+import type { AppState, CommitResult, FxMeta, Holding, Tab, UndoResult, UndoToken } from './types';
 import { approxStorageBytes as approxBytes, createStateCore, syncEnabled as hasSync, type StorageLike } from './storeModel';
 import { DEFAULT_GBP_INR, FX_KEY, pickGbpInr, readCache } from './fx';
 import { fxSane } from './safety';
@@ -66,6 +66,9 @@ function createAppStore() {
 }
 
 export const appState = createAppStore();
+/** Current holdings, objects only (sheets read this at open and again before a commit). */
+export const currentHoldings = (): Holding[] =>
+  (Array.isArray(core.state.holdings) ? core.state.holdings : []).filter((h): h is Holding => !!h && typeof h === 'object');
 export const tryUpdate = appState.tryUpdate;
 export const commitUndoable = appState.commitUndoable;
 export const undo = appState.undo;

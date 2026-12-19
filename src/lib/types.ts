@@ -72,6 +72,15 @@ export interface SpendItem {
 export interface MonthData {
   salary?: number;  // actual salary received that month
   carry?: number;   // carried from previous month
+  paidOn?: string;  // legacy: the day salary really arrived; the month starts then
+}
+
+/** Other money in (refund, transfer, bonus), recorded in the legacy app. */
+export interface Credit { id: string; date: string; amt: number; type?: string; note?: string; created?: number }
+
+/** A regular payment (lib/daily.ts). src 'in' = paid from the Indian account, so it never touches the UK balance. */
+export interface Commitment {
+  key: string; name: string; amt: number; cur: 'gbp' | 'inr'; day: number; every: number; from: string; grp: Cty; src: Cty;
 }
 
 export interface BillPayment {
@@ -98,6 +107,8 @@ export interface AppState {
   pay?: Record<string, BillPayment>;    // bill payment state per month
   months?: Record<string, MonthData>;
   bankAdj?: Record<string, number>;
+  credits?: Credit[];
+  skip?: Record<string, Record<string, number>>; // legacy: bills skipped, per month
   dismissedDupes?: string[];
   dismissedNudges?: string[];
   installSeen?: boolean;
@@ -227,6 +238,12 @@ export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'quota'
 export type DeployProbe = 'new' | 'same' | 'unknown';
 export type SheetKind = 'isa' | 'import';
 export type SheetLoadState = 'idle' | 'loading' | 'ready' | 'offline' | 'failed' | 'stale';
+/** What LazySheetHost hands a lazy sheet (design-system 6.26): the ISA to edit, the field to focus, a dropped file. */
+export interface SheetPayload { id?: string; focus?: 'paid'; file?: File }
+/** What a lazy sheet hands back on success: the toast text and, for destructive commits, the Undo token (Q2). */
+export interface SheetResult { message?: string; token?: UndoToken }
+/** Props every lazy sheet body accepts. onClose() without a result = cancel (nothing saved). */
+export interface SheetProps { payload: SheetPayload; onClose: (r?: SheetResult) => void }
 
 export interface NetWorth {
   fx: number; gbp: number; inr: number; inValInr: number; ukValGbp: number;

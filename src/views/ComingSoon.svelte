@@ -3,7 +3,7 @@
   export let description: string;
 </script>
 
-<div class="coming">
+<div class="coming" id="main" tabindex="-1">
   <div class="coming-inner">
     <div class="coming-icon">🛠️</div>
     <h2 class="coming-title">{title}</h2>

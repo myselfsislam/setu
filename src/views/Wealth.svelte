@@ -1,7 +1,18 @@
 <script lang="ts">
-  import { appState, fxRate } from '$lib/store';
+  import { onMount } from 'svelte';
+  import { appState, fxMeta, fxRate, undo } from '$lib/store';
   import { gbp, inrCompact } from '$lib/format';
-  import type { Holding, SplitPlan } from '$lib/types';
+  import { netWorth } from '$lib/wealth/networth';
+  import { isIsa } from '$lib/wealth/isa';
+  import { londonToday } from '$lib/wealth/taxYear';
+  import { prefetchSheets } from '$lib/lazy';
+  import NetWorthHero from '../components/NetWorthHero.svelte';
+  import SourceBreakdown from '../components/SourceBreakdown.svelte';
+  import IsaCard from '../components/IsaCard.svelte';
+  import IndmoneyCard from '../components/IndmoneyCard.svelte';
+  import LazySheetHost from '../components/LazySheetHost.svelte';
+  import Toast from '../components/Toast.svelte';
+  import type { Holding, SheetKind, SheetPayload, SheetResult, SplitPlan, UndoToken } from '$lib/types';
 
   // ── Recorded investments (read-only; shared with the legacy app) ──────────
   const TYPE_LABEL: Record<string, Record<string, string>> = {
@@ -24,6 +35,31 @@
   $: totalGbp = ukVal + inVal / fx;
   $: gainGbp = (ukVal - ukPaid) + (inVal - inPaid) / fx;
   $: paidGbp = ukPaid + inPaid / fx;
+  // Every total shown comes from netWorth() (NW-4); same formula as totalGbp above (NW-3).
+  $: nw = netWorth(H, fx);
+  const today = londonToday(new Date());
+
+  // Groups (design-system §9): ISAs and INDmoney rows get their own cards; the rest stay in the existing lists.
+  $: grouped = H.some(h => isIsa(h) || h.src === 'indmoney');
+  $: otherIn = inH.filter(h => h.src !== 'indmoney');
+  $: otherUk = ukH.filter(h => !isIsa(h));
+
+  // Lazy sheets (ADR-006): the host loads IsaSheet / ImportSheet on demand; prefetched on idle after first render.
+  let sheet: { kind: SheetKind; title: string; payload: SheetPayload } | null = null;
+  let toast: { message: string; token?: UndoToken; undone?: boolean } | null = null;
+  const openIsa = (id?: string, focus?: 'paid') =>
+    (sheet = { kind: 'isa', title: id ? 'Edit ISA' : 'Add an ISA', payload: { id, focus } });
+  const openImport = (file?: File) => (sheet = { kind: 'import', title: 'Import from INDmoney', payload: { file } });
+  function closeSheet(r?: SheetResult) {
+    sheet = null;
+    if (r?.message) toast = { message: r.message, token: r.token };
+  }
+  function undoLast() {
+    if (!toast?.token) return;
+    const r = undo(toast.token);
+    toast = { message: r.ok ? 'Undone.' : r.reason === 'changed' ? "Can't undo: your data changed since." : "Couldn't undo: storage is full." };
+  }
+  onMount(prefetchSheets);
 
   function gainTxt(v: number, paid: number, money: (n: number) => string) {
     if (!(paid > 0)) return '';
@@ -113,36 +149,38 @@
   })();
 </script>
 
-<main class="wealth">
+<main class="wealth" id="main" tabindex="-1">
   <header class="page-header">
     <h1 class="page-title">Wealth</h1>
+    <div class="head-acts">
+      <button class="btn btn-primary btn-sm" type="button" on:click={() => openImport()}>Import from INDmoney</button>
+      <button class="btn btn-tonal btn-sm" type="button" on:click={() => openIsa()}>Add an ISA</button>
+    </div>
   </header>
 
-  <!-- ===== Recorded investments ===== -->
-  <section class="hero" aria-label="Your investments">
-    <div class="hero-label">Your investments</div>
-    <div class="hero-balance">
-      <span class="big">{gbp(totalGbp)}</span>
-      <span class="hero-inr">≈ {inrCompact(totalGbp * fx)}</span>
-    </div>
-    {#if paidGbp > 0}
-    <p class="hero-sub">Put in {gbp(paidGbp)} · {gainGbp >= 0 ? 'grown' : 'down'} {gbp(Math.abs(gainGbp))}</p>
-    {/if}
-    <div class="split2">
-      <div><div class="hl">India</div><div class="hv">{inrCompact(inVal)}</div></div>
-      <div><div class="hl">UK</div><div class="hv">{gbp(ukVal)}</div></div>
-    </div>
-  </section>
+  <div class="wg">
+  <div class="g-hero"><NetWorthHero {nw} fx={$fxMeta} {paidGbp} {gainGbp} /></div>
 
   {#if H.length === 0}
-  <section class="card sec">
-    <p class="muted">No investments recorded yet. Add them in the full app; they will show here.</p>
-    <a href="/setu/legacy.html" class="btn btn-ghost btn-sm" target="_self" style="margin-top:10px">Add investments →</a>
+  <section class="card sec g-empty">
+    <h2 class="sec-title">See everything you own, in £ and ₹</h2>
+    <p class="muted">Import your INDmoney holdings and add your ISAs. It takes about five minutes.</p>
+    <a href="/setu/legacy.html" class="btn btn-ghost btn-sm" target="_self">Add other investments →</a>
   </section>
-  {:else}
-    {#each [{ t: 'In India', L: inH, money: inrCompact }, { t: 'In the UK', L: ukH, money: gbp }] as grp}
+  {/if}
+
+  <div class="wealth-side">
+    {#if H.length}<SourceBreakdown {nw} />{/if}
+    <IsaCard holdings={H} {today} onAdd={() => openIsa()} onEdit={openIsa} />
+  </div>
+
+  <div class="g-ind"><IndmoneyCard holdings={H} {fx} {today} onImport={() => openImport()} /></div>
+
+  {#if H.length}
+    {#each [{ t: grouped ? 'Other in India' : 'In India', L: grouped ? otherIn : inH, money: inrCompact, c: 'g-oin' },
+            { t: grouped ? 'Other in the UK' : 'In the UK', L: grouped ? otherUk : ukH, money: gbp, c: 'g-ouk' }] as grp}
       {#if grp.L.length}
-      <section class="card sec">
+      <section class="card sec {grp.c}">
         <h2 class="sec-title">{grp.t}</h2>
         <ul class="hlist">
           {#each grp.L as h (h.id)}
@@ -163,12 +201,12 @@
       </section>
       {/if}
     {/each}
-    <p class="foot">Values as last saved. Live fund prices refresh when you open the full app.
+    <p class="foot g-foot">Values as last saved. Live fund prices refresh when you open the full app.
       <a href="/setu/legacy.html" target="_self">Edit investments →</a></p>
   {/if}
 
   <!-- ===== Monthly investment split ===== -->
-  <section class="card sec">
+  <section class="card sec g-split">
     <h2 class="sec-title">Monthly investment split</h2>
     <p class="muted">Enter what you can invest this month. The table shows the amount for each fund.</p>
 
@@ -225,7 +263,7 @@
   </section>
 
   <!-- ===== Projection ===== -->
-  <section class="card sec">
+  <section class="card sec g-corpus">
     <h2 class="sec-title">Month-by-month corpus</h2>
     <p class="muted">Projects only the four India funds, using the amounts above, starting from your India investments.</p>
     <div class="grid">
@@ -266,23 +304,22 @@
     <p class="note">After tax assumes you sell everything that month as an Indian resident: 12.5% on gains above ₹1.25L. UK tax is not included. Returns are not guaranteed.</p>
   </section>
 
+  </div>
+
   <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
+
+{#if sheet}
+  <LazySheetHost kind={sheet.kind} title={sheet.title} payload={sheet.payload} onClose={closeSheet} />
+{/if}
+{#if toast}
+  <Toast message={toast.message} action={toast.token ? 'Undo' : null} testid="toast-undo" onAction={undoLast} onDismiss={() => (toast = null)} />
+{/if}
 
 <style>
   .wealth { flex: 1; max-width: 560px; margin: 0 auto; width: 100%; padding: 0 12px; }
   .page-header { padding: 20px 4px 10px; }
   .page-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
-
-  .hero { background: var(--hero-bg); color: var(--hero-ink); border-radius: var(--r-xl); padding: 22px; margin-bottom: 12px; }
-  .hero-label { font-size: 13px; font-weight: 500; color: var(--hero-soft); margin-bottom: 6px; }
-  .hero-balance { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .big { font-size: clamp(30px, 8vw, 40px); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
-  .hero-inr { font-size: 15px; color: var(--hero-soft); }
-  .hero-sub { font-size: 13px; color: var(--hero-soft); margin-top: 6px; }
-  .split2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.12); }
-  .hl { font-size: 11px; color: var(--hero-soft); font-weight: 500; }
-  .hv { font-size: 16px; font-weight: 700; }
 
   .sec { padding: 16px 18px; margin-bottom: 12px; }
   .sec-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
@@ -335,4 +372,33 @@
   .sec .chk input { width: auto; margin-top: 3px; }
 
   @media (max-width: 360px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ── Desktop (design-system §4.3 Wealth). Nothing above this line changed for <768 except the moved hero CSS. ── */
+  .head-acts { display: none; }
+  .wg, .wealth-side { display: contents; }
+  @media (min-width: 768px) {
+    .page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .head-acts { display: flex; gap: 8px; }
+  }
+  @media (min-width: 1024px) {
+    .wealth { max-width: var(--page-max); padding: var(--s-8) clamp(24px, 3vw, 40px) var(--s-10); }
+    .page-header { padding: 0 0 var(--s-6); }
+    .page-title { font-size: var(--fs-title-d); }
+    .wg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .wg > * { min-width: 0; margin-bottom: 0; }
+    .wealth-side { display: flex; flex-direction: column; gap: 16px; grid-column: 8 / 13; grid-row: 2 / span 3; }
+    .g-hero { grid-column: 1 / -1; grid-row: 1; }
+    .g-empty, .g-ind { grid-column: 1 / 8; }
+    .g-oin, .g-split { grid-column: 1 / 7; }
+    .g-ouk, .g-corpus { grid-column: 7 / 13; }
+    .g-foot { grid-column: 1 / -1; margin: 0; }
+    .sec { padding: 24px; }
+    .sec-title { font-size: var(--fs-h2-d); }
+  }
+  @media (min-width: 1280px) {
+    .wg { gap: var(--gap-d); }
+    .wealth-side { grid-column: 9 / 13; grid-row: 1 / span 3; }
+    .g-hero { grid-column: 1 / 9; }
+    .g-empty, .g-ind { grid-column: 1 / 9; }
+  }
 </style>

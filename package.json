@@ -15,7 +15,8 @@
     "typecheck:test": "tsc -p tsconfig.test.json",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
     "test:smoke": "node tests/smoke/golden-path.mjs",
-    "verify": "npm run check:baseline && npm run typecheck:test && npm run test:unit && npm run build && node scripts/verify-dist.mjs && npm run test:smoke"
+    "test:smoke:daily": "node tests/smoke/daily.mjs",
+    "verify": "npm run check:baseline && npm run typecheck:test && npm run test:unit && npm run build && node scripts/verify-dist.mjs && npm run test:smoke && npm run test:smoke:daily"
   },
   "repository": {
     "type": "git",
