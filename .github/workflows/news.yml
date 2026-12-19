@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   news:
+    if: github.ref == 'refs/heads/main'   # it pushes to main, so never from another branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
