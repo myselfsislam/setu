@@ -82,19 +82,7 @@
     background: var(--ink); color: var(--card); font-size: 14px; font-weight: 600;
     padding: 10px 16px; border-radius: 50px; box-shadow: var(--shadow-md); white-space: nowrap;
   }
-  /* Shell (ADR-003, design-system §4.1): one nav DOM; 768–1023 rail, ≥1024 side nav. Mobile untouched. */
-  @media (min-width: 768px) {
-    #setu-app {
-      display: grid;
-      grid-template-columns: var(--rail-w) minmax(0, 1fr);
-      grid-auto-rows: min-content;
-      align-items: start;
-    }
-    #setu-app > :global(:not(.nav-shell):not(.skip):not(.restored)) { grid-column: 2; grid-row: 1; min-width: 0; }
-    .restored { bottom: var(--s-6); left: calc(50% + var(--rail-w) / 2); }
-  }
-  @media (min-width: 1024px) {
-    #setu-app { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
-    .restored { left: calc(50% + var(--nav-w) / 2); }
-  }
+  /* The layout for each screen size is in styles/phone.css and styles/wide.css. */
+  @media (min-width: 768px) { .restored { bottom: var(--s-6); left: calc(50% + var(--rail-w) / 2); } }
+  @media (min-width: 1024px) { .restored { left: calc(50% + var(--nav-w) / 2); } }
 </style>

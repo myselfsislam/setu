@@ -57,6 +57,7 @@ with sync_playwright() as p:
                 ok(not over and pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{at} {t}: sideways overflow {over}')
                 top = pg.evaluate("Math.min(...[...document.querySelectorAll('main .hero,main .card,main .summary-bar')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect().top))")
                 ok(top <= 64, f'{at} {t}: gap under the title ({top:.0f}px)')
+                bar = pg.locator('.app-bar').bounding_box(); ok(top >= bar['y'] + bar['height'], f'{at} {t}: top card is behind the header')
                 small = pg.evaluate("[...document.querySelectorAll('input:not([type=checkbox]):not([type=file]),select,textarea')].filter(e=>e.offsetParent&&parseFloat(getComputedStyle(e).fontSize)<16).length")
                 ok(small == 0, f'{at} {t}: {small} fields under 16px make iOS zoom')
                 clash = pg.evaluate("[...document.querySelectorAll('.sum-block')].filter(e=>e.scrollWidth>e.clientWidth+1).length")
@@ -133,6 +134,7 @@ with sync_playwright() as p:
                 room = w - nav['width']
                 ok(box['r'] - box['l'] >= min(room * .9, 1700), f'{at} {t}: content uses only {(box["r"] - box["l"]) / room:.0%} of the width')
                 ok(abs((box['l'] - nav['width']) - (w - box['r'])) <= 16, f'{at} {t}: uneven side margins')
+                bar = pg.locator('.app-bar').bounding_box(); ok(box['top'] >= bar['y'] + bar['height'], f'{at} {t}: top card is behind the header')
                 ok(box['top'] < 140, f'{at} {t}: content starts too low')
                 pg.evaluate('scrollTo(0,1e6)'); pg.wait_for_timeout(40)
                 y = pg.locator('.nav-shell').bounding_box()['y']; ok(abs(y) < 1, f'{at} {t}: menu scrolls away ({y}px)')
