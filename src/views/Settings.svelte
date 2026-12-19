@@ -274,6 +274,7 @@
       Open full settings →
     </a>
   </section>
+  <p class="footer-note"><a href="privacy.html">Privacy</a> · <a href="support.html">Support</a></p>
 
   <div class="nav-space"></div>
 </main>

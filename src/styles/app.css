@@ -47,7 +47,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 
 /* ── Cards and text ── */
 #setu-app .card, #setu-app .summary-bar, #setu-app .recon-wrap, #setu-app .nudge { box-shadow: none; }
-#setu-app :is(.uk-num, .uk-link, .lnk, .linkbtn, .foot a, .restore-sync, .btn-ghost, .add-btn, .nudge-cta) { color: var(--accent); }
+#setu-app .footer-note a { font-weight: 600; display: inline-block; padding: 8px 4px; }
+#setu-app :is(.footer-note a, .uk-num, .uk-link, .lnk, .linkbtn, .foot a, .restore-sync, .btn-ghost, .add-btn, .nudge-cta) { color: var(--accent); }
 :is(#setu-app, main.recovery) :is(.btn-ghost, .adv summary) { color: var(--accent); }
 #setu-app .nudge-cta { text-decoration: none; font-size: 15px; padding: 8px 0; }
 #setu-app .nudge-dismiss { width: 36px; height: 36px; background: none; }
