@@ -134,9 +134,8 @@
   function ordinal(n: number) { return n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`; }
 </script>
 
-<main class="settings">
+<main class="settings" id="main" tabindex="-1">
   <div class="page-header">
-    <h1 class="page-title">Settings</h1>
     {#if toast}<span class="save-toast">{toast}</span>{/if}
   </div>
 
@@ -372,7 +371,7 @@
     </a>
   </section>
 
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
 
 <!-- ======= BILL EDIT SHEET ======= -->
@@ -448,12 +447,6 @@
     align-items: center;
     justify-content: space-between;
     padding: 20px 0 10px;
-  }
-  .page-title {
-    font-size: 22px;
-    font-weight: 800;
-    color: var(--ink);
-    letter-spacing: -.02em;
   }
   .save-toast {
     font-size: 13px;

@@ -1,5 +1,6 @@
 // Makes a bottom sheet behave like a native one: the page behind stays still, the sheet stays above the keyboard,
-// and dragging its top edge down (or pressing Escape) closes it. Use on the backdrop element that holds `.sheet`.
+// and dragging its top edge down (or pressing Escape) closes it. On wide screens it is a centred dialog without
+// the drag handle, so only Escape applies. Use on the backdrop element that holds `.sheet`.
 export function bottomSheet(backdrop: HTMLElement, onClose: () => void) {
   const sheet = backdrop.querySelector<HTMLElement>('.sheet');
   const root = document.documentElement;
@@ -14,7 +15,7 @@ export function bottomSheet(backdrop: HTMLElement, onClose: () => void) {
     backdrop.style.setProperty('--kb', (vv.scale > 1.01 ? 0 : hidden) + 'px');
   };
   const down = (e: TouchEvent) => {
-    if (!sheet || e.touches.length !== 1) return;
+    if (!sheet || e.touches.length !== 1 || !sheet.querySelector<HTMLElement>('.sheet-handle')?.offsetParent) return;   // a centred dialog has no handle
     const y = e.touches[0].clientY;
     if (y - sheet.getBoundingClientRect().top > GRAB) return;
     startY = y; dy = 0;

@@ -80,3 +80,8 @@ export function dismissNudge(id: string) {
     s.dismissedNudges = [...(s.dismissedNudges ?? []), id];
   });
 }
+
+/** True when the full (legacy) app has sync turned on here. Checks that the key exists; never reads its value (a session). */
+export function syncEnabled(): boolean {
+  try { return Object.keys(localStorage).includes('setu-sync'); } catch { return false; }
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Phone-only top bar: screen title, plus the month switcher on screens that have one. Styled in styles/phone.css.
+  // Header of every screen: title, plus the month switcher where there is one. Styled in styles/app.css.
   import { activeTab, appState, viewMonth } from '$lib/store';
   import { mKey, addMonths } from '$lib/finance';
   import { mLabel } from '$lib/format';

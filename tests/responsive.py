@@ -1,7 +1,10 @@
-"""Phone layout of the Svelte app (production build). Prereq: npm run build. Usage: python tests/phone.py [width ...]
-Checks, at four phone sizes in light and dark: no sideways scroll, app bar stays on top, nothing hidden behind the tab bar
+"""Layout of the Svelte app (production build) from small phones to large monitors.
+Prereq: npm run build. Usage: python tests/responsive.py [width ...]
+Phones, in light and dark: no sideways scroll, app bar stays on top, nothing hidden behind the tab bar
 at the end of a page, fields don't trigger iOS zoom, tap targets, sheets sit above the tab bar, close by drag and Escape,
-each tab keeps its scroll position; and that the phone styles don't leak to 768px and up."""
+each tab keeps its scroll position.
+Tablets, laptops and monitors: the menu is on the left and fully visible, the screen is filled, nothing overlaps or is cut off,
+dialogs are centred and usable."""
 import datetime, functools, http.server, json, os, sys, threading
 from playwright.sync_api import sync_playwright
 
@@ -18,6 +21,7 @@ URL = f'http://127.0.0.1:{srv.server_port}/setu/'
 today = datetime.date.today()
 DATA = {'v': 1, 'checks': {}, 'cats': None,
         'profile': {'salary': 62000, 'moved': '2024-09-02', 'rent': 1250, 'indiaOther': 20000,
+                    'indiaItems': [{'id': 'n1', 'name': 'Home loan EMI, Bengaluru flat', 'amt': 45500, 'day': 7}, {'id': 'n2', 'kind': 'invest', 'name': 'Nifty 50 SIP', 'amt': 20000, 'day': 10}],
                     'ukItems': [{'id': 'u1', 'name': 'Council tax', 'amt': 142, 'day': 5, 'every': 1}]},
         'items': [{'id': f'i{n}', 'date': str(today), 'cat': ['groceries', 'transport', 'eating'][n % 3], 'amt': 12.5 + n,
                    'note': 'A shop with quite a long name ' * (n % 2) + str(n), 'created': n} for n in range(25)],
@@ -51,6 +55,8 @@ with sync_playwright() as p:
                 ok(pg.locator('.app-bar h1').inner_text() == t, f'{at} {t}: title')
                 over = pg.evaluate("[...document.querySelectorAll('#setu-app main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&!e.closest('.filter-row,.scroll,.wrap')}).map(e=>e.className||e.tagName).slice(0,3)")
                 ok(not over and pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{at} {t}: sideways overflow {over}')
+                top = pg.evaluate("Math.min(...[...document.querySelectorAll('main .hero,main .card,main .summary-bar')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect().top))")
+                ok(top <= 64, f'{at} {t}: gap under the title ({top:.0f}px)')
                 small = pg.evaluate("[...document.querySelectorAll('input:not([type=checkbox]):not([type=file]),select,textarea')].filter(e=>e.offsetParent&&parseFloat(getComputedStyle(e).fontSize)<16).length")
                 ok(small == 0, f'{at} {t}: {small} fields under 16px make iOS zoom')
                 clash = pg.evaluate("[...document.querySelectorAll('.sum-block')].filter(e=>e.scrollWidth>e.clientWidth+1).length")
@@ -59,7 +65,7 @@ with sync_playwright() as p:
                 ok(abs(pg.locator('.app-bar').bounding_box()['y']) < 1, f'{at} {t}: app bar stays on top')
                 gap = pg.evaluate("(()=>{const k=[...document.querySelector('#setu-app>main').children].filter(e=>e.textContent.trim()&&!e.matches('.fab')).pop();return document.querySelector('.bottom-nav').getBoundingClientRect().top-k.getBoundingClientRect().bottom})()")
                 ok(gap >= 0, f'{at} {t}: last item hidden behind the tab bar by {-gap:.0f}px')
-            for el in pg.locator('.nav-item').all():
+            for el in pg.locator('.nav-item:visible').all():
                 ok(el.bounding_box()['height'] >= 44, f'{at}: tab target under 44px')
 
             # spending sheet: buttons reachable, drag and Escape close it, saving works
@@ -103,8 +109,47 @@ with sync_playwright() as p:
     c, pg = open_app(375, 667, data=None, has_touch=True, is_mobile=True)     # first run
     pg.get_by_role('button', name='Set up').click()
     ok(pg.locator('.app-bar h1').inner_text() == 'Settings', 'first run: "Set up" stays in the app'); c.close()
-    for w in (768, 1280):
-        c, pg = open_app(w, 900)
-        ok(not pg.locator('.app-bar').is_visible() and pg.locator('.month-bar').is_visible(), f'{w}: phone layout leaked to a wide screen'); c.close()
+    WIDE = [(768, 1024), (834, 1112), (844, 390), (1024, 768), (1280, 800), (1440, 900), (1920, 1080), (2560, 1440)]
+    for w, h in WIDE:
+        if only and w not in only: continue
+        for scheme in ['light', 'dark']:
+            at = f'{w}x{h} {scheme}'
+            c, pg = open_app(w, h, color_scheme=scheme)
+            nav = pg.locator('.nav-shell').bounding_box()
+            ok(nav['x'] == 0 and nav['width'] < 260 and nav['height'] >= h - 1, f'{at}: menu is on the left, full height')
+            for el in pg.locator('.nav-item').all():
+                r = el.bounding_box(); ok(r['y'] >= 0 and r['y'] + r['height'] <= h, f'{at}: menu item off screen')
+            for t in TABS + ['Plan']:
+                pg.get_by_role('tab', name=t).click(); pg.wait_for_timeout(120)
+                ok(pg.locator('.app-bar h1').inner_text() == t, f'{at} {t}: title')
+                over = pg.evaluate("[...document.querySelectorAll('#setu-app main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1}).map(e=>e.className||e.tagName).slice(0,3)")
+                ok(not over and pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{at} {t}: sideways overflow {over}')
+                cut = pg.evaluate("[...document.querySelectorAll('.sum-block,.metric,.amt,.hright,.bill-amt')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className).slice(0,3)")
+                ok(not cut, f'{at} {t}: numbers cut off {cut}')
+                if t == 'Plan': continue
+                box = pg.evaluate("""(()=>{const c=[...document.querySelectorAll('.hero,.card,.summary-bar,.recon-wrap,.bill-list,.day-group')].filter(e=>e.offsetParent).map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]});
+                  let hit=0;for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){const a=c[i],b=c[j];if(a[0]<b[2]-1&&b[0]<a[2]-1&&a[1]<b[3]-1&&b[1]<a[3]-1)hit++}
+                  return {l:Math.min(...c.map(x=>x[0])),r:Math.max(...c.map(x=>x[2])),top:Math.min(...c.map(x=>x[1])),hit}})()""")
+                ok(box['hit'] == 0, f'{at} {t}: {box["hit"]} cards overlap')
+                room = w - nav['width']
+                ok(box['r'] - box['l'] >= min(room * .9, 1700), f'{at} {t}: content uses only {(box["r"] - box["l"]) / room:.0%} of the width')
+                ok(abs((box['l'] - nav['width']) - (w - box['r'])) <= 16, f'{at} {t}: uneven side margins')
+                ok(box['top'] < 140, f'{at} {t}: content starts too low')
+                pg.evaluate('scrollTo(0,1e6)'); pg.wait_for_timeout(40)
+                y = pg.locator('.nav-shell').bounding_box()['y']; ok(abs(y) < 1, f'{at} {t}: menu scrolls away ({y}px)')
+                pg.evaluate('scrollTo(0,0)')
+            pg.get_by_role('tab', name='Spending').click(); pg.get_by_role('button', name='Add spending').click(); pg.wait_for_timeout(300)
+            dlg = pg.get_by_role('dialog'); r = dlg.bounding_box()
+            ok(abs(r['x'] + r['width'] / 2 - w / 2) <= 8 and r['y'] >= 0 and r['y'] + r['height'] <= h, f'{at}: dialog is centred and on screen')
+            pg.get_by_label('Amount in pounds').fill('7.25'); dlg.get_by_role('button', name='Add', exact=True).click(); pg.wait_for_timeout(100)
+            ok(dlg.count() == 0 and pg.evaluate("JSON.parse(localStorage.getItem('setu-v1')).items.length") == 26, f'{at}: spend is saved')
+            pg.get_by_role('tab', name='Home').click()
+            ok(pg.get_by_text('Recent spending').is_visible() and pg.get_by_text('£7.25').count() == 1, f'{at}: Home shows recent spending')
+            pg.get_by_role('button', name='See all').first.click(); ok(pg.locator('.app-bar h1').inner_text() == 'Spending', f'{at}: "See all" opens the screen')
+            pg.keyboard.press('Tab'); c.close()
+    c, pg = open_app(1440, 900, data=None)
+    ok(pg.get_by_role('button', name='Set up').is_visible() and not pg.locator('.ov').count(), 'first run on a laptop: set-up prompt, no empty cards'); c.close()
+    c, pg = open_app(1440, 900); pg.keyboard.press('Tab')
+    ok(pg.evaluate("document.activeElement.className").startswith('skip'), 'keyboard: first stop is "Skip to content"'); c.close()
     b.close()
-print(f'phone: {n - len(fails)} passed, {len(fails)} failed'); sys.exit(1 if fails else 0)
+print(f'responsive: {n - len(fails)} passed, {len(fails)} failed'); sys.exit(1 if fails else 0)

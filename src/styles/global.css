@@ -13,7 +13,7 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Segoe UI', sans-serif;
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -117,3 +117,52 @@ button { font: inherit; cursor: pointer; border: none; background: none; color: 
   height: 100%; border-radius: 3px; background: var(--indigo);
   transition: width .4s cubic-bezier(.4,0,.2,1);
 }
+
+/* ══════════ Added 2026-12 (desktop + wealth). ADR-003 / design-system §4, §8.1 ══════════
+   Rule: nothing below changes a box at <768 px. New classes (.skip, .only-wide, .btn-tonal, …) are unused by existing
+   markup; every rule for existing elements sits inside a min-width query. */
+
+/* Skip link (L-14): off-screen until focused. */
+.skip {
+  position: absolute; left: 8px; top: -100px; z-index: var(--z-dialog);
+  background: var(--card); color: var(--accent-ink); font-weight: 600; font-size: 14px;
+  padding: 10px 14px; border-radius: var(--r-sm); box-shadow: var(--shadow-md);
+}
+.skip:focus, .skip:focus-visible { top: 8px; outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Plan nav item: hidden on the 375 bottom bar, shown on the rail / side nav. */
+.only-wide { display: none !important; }
+
+/* New button variants for new UI (design-system §6.2). Existing .btn-ghost/.btn-soft stay untouched (debt D9). */
+.btn-tonal { background: var(--t-indigo); color: var(--accent-ink); }
+.btn-tonal:hover { opacity: .85; }
+.btn-secondary { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--field-border); }
+.btn-secondary:hover { background: var(--bg); }
+.btn-danger-text { background: none; color: var(--neg-ink); padding-inline: 4px; }
+.btn[disabled], .btn[aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+.btn-tonal:focus-visible, .btn-secondary:focus-visible, .btn-danger-text:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Visually hidden, still announced. */
+.vh { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (min-width: 768px) {
+  .only-wide { display: flex !important; }
+  /* Spacer divs and bottom-anchored overlays use --nav-h; with the nav on the side it is 0 (design-system §4.1a, L-7). */
+  #setu-app { --nav-h: 0px; }
+}
+
+/* Page grid primitives (design-system §4.1/§4.1a, normative values there). Views opt in from their own
+   @media (min-width:1024px) block, because a view's scoped root selector out-ranks a global class. */
+@media (min-width: 1024px) {
+  .page {
+    width: 100%; max-width: var(--page-max); margin-inline: auto;
+    padding: var(--s-8) clamp(24px, 3vw, 40px) var(--s-10);
+  }
+  .page-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
+}
+@media (min-width: 1280px) {
+  .page-grid { gap: var(--gap-d); }
+}
+
+/* Skip-link target: view roots carry id="main" tabindex="-1"; programmatic focus draws no ring on the whole page. */
+#main:focus { outline: none; }

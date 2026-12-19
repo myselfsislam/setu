@@ -24,6 +24,14 @@
     window.scrollTo(0, scrollPos[tab] ?? 0);
   }
 
+  // Skip link: every screen's root carries id="main" tabindex="-1"
+  function focusMain(e: MouseEvent) {
+    const m = document.getElementById('main');
+    if (!m) return;
+    e.preventDefault();
+    m.focus();
+  }
+
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
     refreshFx();
@@ -50,6 +58,8 @@
 </script>
 
 <div id="setu-app">
+  <a class="skip" href="#main" on:click={focusMain}>Skip to content</a>
+  <BottomNav />
   <AppBar />
   {#if $activeTab === 'home'}
     <HomeView />
@@ -66,8 +76,6 @@
   {/if}
 
   {#if restoredMsg}<div class="restored" role="status">Backup restored. Your data is back.</div>{/if}
-
-  <BottomNav />
 </div>
 
 <style>

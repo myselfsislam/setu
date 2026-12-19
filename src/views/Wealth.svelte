@@ -113,11 +113,9 @@
   })();
 </script>
 
-<main class="wealth">
-  <header class="page-header">
-    <h1 class="page-title">Wealth</h1>
-  </header>
+<main class="wealth" id="main" tabindex="-1">
 
+  <div class="col col-main">
   <!-- ===== Recorded investments ===== -->
   <section class="hero" aria-label="Your investments">
     <div class="hero-label">Your investments</div>
@@ -167,6 +165,9 @@
       <a href="/setu/legacy.html" target="_self">Edit investments →</a></p>
   {/if}
 
+  </div>
+
+  <div class="col col-side">
   <!-- ===== Monthly investment split ===== -->
   <section class="card sec">
     <h2 class="sec-title">Monthly investment split</h2>
@@ -224,8 +225,10 @@
     <p class="note">Rounded to the nearest ₹100, with any remainder added to the Nifty 50 fund. Check each fund accepts NRI investors at checkout. This is a planning aid, not financial advice.</p>
   </section>
 
+  </div>
+
   <!-- ===== Projection ===== -->
-  <section class="card sec">
+  <section class="card sec projection">
     <h2 class="sec-title">Month-by-month corpus</h2>
     <p class="muted">Projects only the four India funds, using the amounts above, starting from your India investments.</p>
     <div class="grid">
@@ -266,13 +269,11 @@
     <p class="note">After tax assumes you sell everything that month as an Indian resident: 12.5% on gains above ₹1.25L. UK tax is not included. Returns are not guaranteed.</p>
   </section>
 
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
 
 <style>
   .wealth { flex: 1; max-width: 560px; margin: 0 auto; width: 100%; padding: 0 12px; }
-  .page-header { padding: 20px 4px 10px; }
-  .page-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 
   .hero { background: var(--hero-bg); color: var(--hero-ink); border-radius: var(--r-xl); padding: 22px; margin-bottom: 12px; }
   .hero-label { font-size: 13px; font-weight: 500; color: var(--hero-soft); margin-bottom: 6px; }

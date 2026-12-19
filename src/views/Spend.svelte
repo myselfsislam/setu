@@ -1,6 +1,6 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth } from '$lib/store';
-  import { mKey, addMonths } from '$lib/finance';
+  import { mKey } from '$lib/finance';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv } from '$lib/categories';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
@@ -10,11 +10,6 @@
   $: vm = $viewMonth ?? mKey($appState);
   $: isCurrentMonth = vm === mKey($appState);
 
-  function prevMonth() { viewMonth.set(addMonths(vm, -1)); }
-  function nextMonth() {
-    const next = addMonths(vm, 1);
-    if (next <= mKey($appState)) viewMonth.set(next === mKey($appState) ? null : next);
-  }
 
   // ---- Items for this month ----
   $: startDay = $appState.profile?.startDate ?? $appState.startDate;
@@ -129,22 +124,10 @@
   $: investPct = Math.min(100 - spentPct, totalBudget > 0 ? (totalInvest / totalBudget) * 100 : 0);
 </script>
 
-<main class="spend">
+<main class="spend" id="main" tabindex="-1">
 
-  <!-- Month bar -->
-  <div class="month-bar">
-    <button class="month-btn" on:click={prevMonth} aria-label="Previous month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <span class="month-label">{mLabel(vm)}</span>
-    <button class="month-btn" on:click={nextMonth} disabled={isCurrentMonth}
-            aria-label="Next month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-    </button>
-  </div>
 
+  <div class="col col-side">
   <!-- Summary card -->
   <div class="summary card">
     <div class="sum-row">
@@ -221,6 +204,9 @@
     {/if}
   </div>
 
+  </div>
+
+  <div class="col col-main">
   <!-- Undo banner -->
   {#if lastAdded}
   <div class="undo-bar">
@@ -279,8 +265,10 @@
   </div>
   {/if}
 
+  </div>
+
   <!-- Spacer for FAB + nav -->
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 80px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 80px)"></div>
 
   <!-- FAB -->
   <button class="fab" on:click={openAdd} aria-label="Add spending">
@@ -288,6 +276,7 @@
          stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 5v14M5 12h14"/>
     </svg>
+    <span class="wide-only" aria-hidden="true">Log spending</span>
   </button>
 
 </main>
@@ -310,22 +299,6 @@
     padding-bottom: 0;
   }
 
-  /* Month bar — shared pattern with Home */
-  .month-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px 8px;
-  }
-  .month-label { font-size: 14px; font-weight: 600; color: var(--soft); }
-  .month-btn {
-    width: 32px; height: 32px; border-radius: 50%;
-    display: grid; place-items: center; color: var(--soft);
-    transition: background .12s;
-  }
-  .month-btn:hover  { background: var(--rule); }
-  .month-btn:disabled { opacity: .3; pointer-events: none; }
-  .month-btn svg { width: 18px; height: 18px; }
 
   /* Summary card */
   .summary {

@@ -1,5 +1,7 @@
 import './styles/global.css';
+import './styles/app.css';
 import './styles/phone.css';
+import './styles/wide.css';
 import App from './App.svelte';
 import { mount } from 'svelte';
 

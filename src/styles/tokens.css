@@ -43,6 +43,68 @@
   color-scheme: light;
 }
 
+/* ── Added 2026-12 (desktop + wealth), design-system.md §3.1. Existing tokens above are unchanged; existing
+   selectors do not use these, so nothing at 375 px moves. Values are normative in design-system.md. ── */
+:root {
+  /* Text inks (WCAG AA verified; see §3.3) */
+  --text-2:      #5B6B80;   /* secondary text on card AND bg (5.44 / 5.12). --soft fails on bg (4.48) */
+  --accent-ink:  #4338CA;   /* indigo used as TEXT; dark mode lifts it */
+  --pos-ink:     #047857;   /* gains as text (5.48). --mint is 3.77, which is too low for text */
+  --neg-ink:     #BE185D;   /* losses, over-allowance, destructive (6.04) */
+  --warn-ink:    #B45309;   /* stale data, unconfirmed rules (5.02; 4.84 on --t-marigold) */
+  --field-border:#8A94A6;   /* input boundary, non-text 3:1 (3.06). --rule is 1.23 */
+  --focus:       #4338CA;   /* focus ring on card/bg (7.90) */
+  --focus-on-hero:#FFFFFF;  /* focus ring inside the indigo hero (7.90) */
+  --hero-soft-strong: rgba(255,255,255,.80); /* hero secondary text: 5.64 on #4338CA. --hero-soft (.65) is 4.26 */
+
+  /* Data series: categorical, fixed order, validated (§3.4) */
+  --series-indmoney: #D97706;  /* marigold */
+  --series-isa:      #4338CA;  /* indigo   */
+  --series-other:    #0D9488;  /* teal     */
+  /* ISA meter: two steps of the ISA hue + a lighter track step */
+  --meter-sns:   #4338CA;
+  --meter-cash:  #7C83F0;
+  --meter-track: #E0E7FF;
+  --meter-over:  #BE185D;      /* status: serious, always with an icon + text */
+  --row-group:   #F7F8FA;      /* class subtotal rows in tables (= --bg in light) */
+
+  /* Spacing: 4/8 grid */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  /* Type: desktop additions (mobile scale in global.css .t-* is unchanged) */
+  --fs-meta: 12.5px;   /* labels, captions */
+  --fs-table: 14px;    /* table cells */
+  --fs-body: 15px;     /* = body today */
+  --fs-h2-d: 17px;     /* card titles at ≥1024 (15px on mobile) */
+  --fs-title-d: 28px;  /* page title / month header at ≥1024 (22px on mobile) */
+  --fs-bridge: clamp(30px, 7.5cqi, 56px); /* hero numerals at ≥1024; cqi = hero container width, so long figures shrink instead of overflowing */
+  --measure: 68ch;     /* max line length of prose */
+
+  /* Elevation */
+  --shadow-dialog: 0 24px 64px -16px rgba(15,23,42,.35), 0 2px 6px rgba(15,23,42,.08);
+  --scrim: rgba(15,23,42,.45);
+
+  /* Motion */
+  --dur-1: 120ms;  /* hover, press */
+  --dur-2: 200ms;  /* dialog in/out, disclosure */
+  --dur-3: 320ms;  /* data change: bar segment width */
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-std: cubic-bezier(.4,0,.2,1);  /* = existing progress-fill curve */
+
+  /* Layout */
+  --nav-w: 232px;      /* side nav ≥1024 */
+  --rail-w: 80px;      /* rail 768–1023 */
+  --page-max: 1232px;  /* content cap. Derived from --card-max (rev 3, L-6): 8 of 12 cols = 760 at the cap: 1232 − 2×40 pad = 1152 = 12×74 + 11×24 */
+  --form-max: 720px;   /* L-5 */
+  --dialog-w: 560px;   /* L-9 */
+  --card-max: 760px;   /* L-6, except tables/charts */
+  --gap-d: 24px;       /* grid gap ≥1280; 16px at 768–1279 */
+
+  /* Z-index scale (existing: nav 100, toast 120) */
+  --z-nav: 100; --z-toast: 120; --z-scrim: 200; --z-dialog: 210; --z-drop: 90;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg:        #0B0D12;
@@ -58,6 +120,23 @@
     --t-marigold:#2D2010;
     --t-mint:    #0F2D1A;
     --t-teal:    #0D2622;
+    --text-2:      #94A3B8;
+    --accent-ink:  #A5B4FC;
+    --pos-ink:     #34D399;
+    --neg-ink:     #F472B6;
+    --warn-ink:    #FBBF24;
+    --field-border:#5B6B82;
+    --focus:       #A5B4FC;
+    --series-indmoney: #D97706;
+    --series-isa:      #6366F1;
+    --series-other:    #0D9488;
+    --meter-sns:   #8B93F4;
+    --meter-cash:  #5A5EE6;
+    --meter-track: #262B45;
+    --meter-over:  #F472B6;
+    --row-group:   #1C202B;
+    --shadow-dialog: 0 24px 64px -16px rgba(0,0,0,.6);
+    --scrim: rgba(0,0,0,.6);
     color-scheme: dark;
   }
 }
@@ -76,5 +155,22 @@
   --t-marigold:#2D2010;
   --t-mint:    #0F2D1A;
   --t-teal:    #0D2622;
+  --text-2:    #94A3B8;
+  --accent-ink:  #A5B4FC;
+  --pos-ink:   #34D399;
+  --neg-ink:   #F472B6;
+  --warn-ink:  #FBBF24;
+  --field-border:#5B6B82;
+  --focus:     #A5B4FC;
+  --series-indmoney: #D97706;
+  --series-isa:    #6366F1;
+  --series-other:  #0D9488;
+  --meter-sns:   #8B93F4;
+  --meter-cash:  #5A5EE6;
+  --meter-track: #262B45;
+  --meter-over:  #F472B6;
+  --row-group:   #1C202B;
+  --shadow-dialog: 0 24px 64px -16px rgba(0,0,0,.6);
+  --scrim: rgba(0,0,0,.6);
   color-scheme: dark;
 }

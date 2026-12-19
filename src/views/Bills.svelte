@@ -1,17 +1,11 @@
 <script lang="ts">
   import { appState, fxRate, viewMonth, activeTab } from '$lib/store';
-  import { mKey, addMonths, billsFor, toggleBillPaid } from '$lib/finance';
-  import { gbp, gbp2, inrCompact, mLabel } from '$lib/format';
+  import { mKey, billsFor, toggleBillPaid } from '$lib/finance';
+  import { gbp, gbp2, inrCompact } from '$lib/format';
   import type { Commitment } from '$lib/finance';
 
   $: vm = $viewMonth ?? mKey($appState);
-  $: isCurrentMonth = vm === mKey($appState);
 
-  function prevMonth() { viewMonth.set(addMonths(vm, -1)); }
-  function nextMonth() {
-    const next = addMonths(vm, 1);
-    if (next <= mKey($appState)) viewMonth.set(next === mKey($appState) ? null : next);
-  }
 
   $: bills = billsFor($appState, vm, $fxRate);
   $: ukBills   = bills.filter(b => b.grp === 'uk');
@@ -38,22 +32,10 @@
   }
 </script>
 
-<main class="bills">
+<main class="bills" id="main" tabindex="-1">
 
-  <!-- Month bar -->
-  <div class="month-bar">
-    <button class="month-btn" on:click={prevMonth} aria-label="Previous month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <span class="month-label">{mLabel(vm)}</span>
-    <button class="month-btn" on:click={nextMonth} disabled={isCurrentMonth}
-            aria-label="Next month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-    </button>
-  </div>
 
+  <div class="col col-side">
   <!-- Summary header -->
   <div class="summary-bar">
     {#if bills.length === 0}
@@ -90,6 +72,9 @@
     {/if}
   </div>
 
+  </div>
+
+  <div class="col col-main">
   <!-- UK Bills section -->
   {#if ukBills.length > 0}
   <div class="section">
@@ -193,12 +178,14 @@
   <!-- Footer note -->
   {#if bills.length > 0}
   <p class="footer-note">
-    Tap a bill to toggle paid / unpaid. <button class="lnk" on:click={() => activeTab.set('settings')}>Edit bills in Settings →</button>
+    Use the circle to mark a bill paid or unpaid. <button class="lnk" on:click={() => activeTab.set('settings')}>Edit bills in Settings →</button>
   </p>
   {/if}
 
+  </div>
+
   <!-- Spacer for bottom nav -->
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 24px)"></div>
 </main>
 
 <style>
@@ -209,20 +196,6 @@
     width: 100%;
   }
 
-  /* Month bar */
-  .month-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 16px 8px;
-  }
-  .month-label { font-size: 14px; font-weight: 600; color: var(--soft); }
-  .month-btn {
-    width: 32px; height: 32px; border-radius: 50%;
-    display: grid; place-items: center; color: var(--soft);
-    transition: background .12s;
-  }
-  .month-btn:hover { background: var(--rule); }
-  .month-btn:disabled { opacity: .3; pointer-events: none; }
-  .month-btn svg { width: 18px; height: 18px; }
 
   /* Summary bar */
   .summary-bar {

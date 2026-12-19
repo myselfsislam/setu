@@ -1,9 +1,10 @@
 <script lang="ts">
   import { derived } from 'svelte/store';
   import { appState, fxRate, viewMonth, dismissNudge } from '$lib/store';
-  import { mKey, addMonths, bankParts, computeNudges, ukTime } from '$lib/finance';
+  import { mKey, bankParts, computeNudges, ukTime } from '$lib/finance';
   import { activeTab } from '$lib/store';
-  import { gbp, inrCompact, mLabel } from '$lib/format';
+  import { gbp, inrCompact } from '$lib/format';
+  import Overview from '../components/Overview.svelte';
   import NudgeCard from '../components/NudgeCard.svelte';
 
   // Reactive: current month key
@@ -19,17 +20,9 @@
   $: activeNudge = nudges[0] ?? null;
 
   // Reconciliation expand state
-  let reconOpen = false;
+  let reconOpen = !!$appState.profile && window.matchMedia('(min-width: 1024px)').matches;   // open where there is room
 
-  // Month navigation
-  function prevMonth() { viewMonth.set(addMonths(vm, -1)); }
-  function nextMonth() {
-    const next = addMonths(vm, 1);
-    const current = mKey($appState);
-    if (next <= current) viewMonth.set(next === current ? null : next);
-  }
 
-  $: isCurrentMonth = vm === mKey($appState);
 
   // Nothing saved on this device at all (fresh browser, new phone, or home-screen app with its own storage)
   $: isEmpty = !$appState.profile && !($appState.items?.length) && !($appState.holdings?.length);
@@ -58,26 +51,10 @@
   $: leftPct   = Math.max(0, 100 - billsPct - spentPct - invPct);
 </script>
 
-<main class="home">
+<main class="home" id="main" tabindex="-1">
 
-  <!-- Month navigation bar -->
-  <div class="month-bar">
-    <button class="month-btn" on:click={prevMonth} aria-label="Previous month">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M15 18l-6-6 6-6" />
-      </svg>
-    </button>
-    <span class="month-label">{mLabel(vm)}</span>
-    <button class="month-btn" on:click={nextMonth} aria-label="Next month"
-            disabled={isCurrentMonth}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9 18l6-6-6-6" />
-      </svg>
-    </button>
-  </div>
 
+  <div class="col col-main">
   <!-- Hero card -->
   <div class="hero">
     <div class="hero-label">In your bank now</div>
@@ -203,6 +180,13 @@
   </div>
   {/if}
 
+  <Overview card="spend" />
+  </div>
+
+  <div class="col col-side">
+  <Overview card="bills" />
+  <Overview card="wealth" />
+
   <!-- Time in the UK -->
   {#if UT}
   <section class="card uk-days" aria-label="Time in the UK">
@@ -260,8 +244,10 @@
   </div>
   {/if}
 
+  </div>
+
   <!-- Spacer for bottom nav -->
-  <div style="height: calc(var(--nav-h) + var(--safe-b) + 16px)"></div>
+  <div class="nav-space" style="height: calc(var(--nav-h) + var(--safe-b) + 16px)"></div>
 </main>
 
 <style>
@@ -273,32 +259,6 @@
     width: 100%;
   }
 
-  /* Month bar */
-  .month-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px 8px;
-    gap: 8px;
-  }
-
-  .month-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--soft);
-    letter-spacing: .02em;
-  }
-
-  .month-btn {
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    display: grid; place-items: center;
-    color: var(--soft);
-    transition: background .12s;
-  }
-  .month-btn:hover { background: var(--rule); }
-  .month-btn:disabled { opacity: .3; pointer-events: none; }
-  .month-btn svg { width: 18px; height: 18px; }
 
   /* Hero */
   .hero {
