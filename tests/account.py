@@ -112,9 +112,6 @@ def check(a, DATA, same, part):
         calls = len(sv.log); sync(one, two); same([x[0] for x in sv.log[calls:]], ['GET', 'GET'], 'requests when nothing changed')
         # 3. offline and a server fault: nothing is lost, and it catches up
         sv.fail = lambda *x: 'before'; edit(one, spend('n4', 'Offline')); sync(one); a.tab(one, 'Settings'); assert one.get_by_text('Trying again soon').count(), 'no word that syncing failed'; sv.fail = None; sync(one, two); assert 'Offline' in notes(two)
-        # 4. the old app, in the same browser, shares the sign-in and the data, and can't ask for a password
-        old = one.context.new_page(); old.clock.set_fixed_time('2026-12-15T10:00:00'); old.goto(a.url + 'legacy.html'); old.wait_for_timeout(600); old.evaluate("()=>{const b=document.createElement('button');b.dataset.sheet='sync';document.body.appendChild(b);b.click()}"); old.wait_for_timeout(200)
-        assert ME in old.locator('.sheet').inner_text() and not old.locator('input[type=password]').count(), 'the old account screen'; edit(two, spend('n5', 'For old')); sync(two); old.locator('[data-syncnow]').click(); old.wait_for_timeout(500); assert 'For old' in notes(one); old.close(); sync(one); same(json.loads(one.evaluate("localStorage.getItem('setu-sync')"))['v'], 2, 'the sign-in after using the old app')
         # 5. change the password: the old one stops working, other devices are asked to sign in again, and then carry on
         form(one); press(one, 'Change password'); fill(one, Current_password='nope-nope-nope', New_password=NEW, Type_it_again=NEW); press(one, 'Save new password'); assert 'isn’t right' in alert(one)
         fill(one, Current_password=PW); press(one, 'Save new password'); gone(one); same(sv.said(PW, NEW), [], 'passwords sent'); same(len(json.loads(sv.row()['salt'])['w']), 1, 'ways to open the data'); edit(one, spend('n6', 'After')); edit(two, spend('n7', 'Meanwhile')); sync(one, two)
@@ -163,8 +160,7 @@ def check(a, DATA, same, part):
         sv.users[ME]['ok'] = True; p.goto('about:blank'); p.goto(a.url + '#error=access_denied&error_description=Email+link+is+invalid'); assert 'didn’t work' in alert(p); fill(p, Email=ME, Password=PW); D(p).locator('form').evaluate('f=>f.requestSubmit()'); gone(p); same(len(sv.rows), 1, 'online copies after confirming'); same(a.errors, [], 'errors'); close(p)
 
     phone = {**other, 'profile': {**other['profile'], 'ukItems': []}}; add = lambda p, i, n: edit(p, spend(i, n))
-    def old_tab(p): o = p.context.new_page(); o.add_init_script("addEventListener('storage',e=>{if(window.deaf)e.stopImmediatePropagation()})"); o.clock.set_fixed_time('2026-12-15T10:00:00'); o.goto(a.url + 'legacy.html'); o.wait_for_timeout(700); return o
-    def click(o, attr, v): o.evaluate("([k,v])=>{const b=document.createElement('button');b.dataset[k]=v;document.body.appendChild(b);b.click()}", [attr, v]); o.wait_for_timeout(300)
+    def tab2(p): o = p.context.new_page(); o.add_init_script("addEventListener('storage',e=>{if(window.deaf)e.stopImmediatePropagation()})"); o.clock.set_fixed_time('2026-12-15T10:00:00'); o.goto(a.url); o.wait_for_timeout(700); return o   # another tab, which can miss changes
     def again(p, pw): form(p); press(p, 'Sign in again'); fill(p, Email=ME, Password=pw); D(p).locator('form').evaluate('f=>f.requestSubmit()')
     def reset_link(p, email=ME): s = sv.session(sv.users[email]); p.goto('about:blank'); p.goto(a.url + f"#access_token={s['access_token']}&expires_in=3600&refresh_token={s['refresh_token']}&token_type=bearer&type=recovery"); D(p).get_by_text(email).wait_for()
     def new_pw(p, pw=NEW): fill(p, New_password=pw, Type_it_again=pw); press(p, 'Save new password')
@@ -188,21 +184,13 @@ def check(a, DATA, same, part):
         same(a.errors, [], 'errors')
 
     if part == 5:
-        # 15. the old and the new app open side by side: nothing comes and goes, and it settles, also with a split plan
-        sv, one = fresh_account(); edit(one, "s.split={amt:500,on:{},pct:{}}"); sync(one); o = old_tab(one); two = dev(sv); sign_in(two); add(one, 's', 'Side'); sync(one, two)
-        for _ in range(3): sync(o, two, one); same(['Side' in notes(p) for p in (one, two)], [True, True], 'while the old app is open')
-        n = len(sv.log); sync(o, one, two, o); same([x[0] for x in sv.log[n:] if x[0] != 'GET'], [], 'uploads with nothing changed'); click(o, 'tick', 'bank'); sync(o, one, two)
-        for p in (one, two): same((notes(p), S(p)['split']['amt']), (['Side', 'Zzsecret shop'], 500), 'after a tick in the old app')
-        # a tab that was frozen and never told of a change picks it up before it saves its own
-        o.evaluate("window.deaf=true"); one.evaluate("()=>{const s=JSON.parse(localStorage.getItem('setu-v1'));s.items.push({id:'q',date:'2026-12-11',cat:'other',amt:1,note:'Quiet'});s.items=s.items.filter(x=>x.id!=='s');s.profile.salary=71000;s.profile.ukItems[1].amt=66;localStorage.setItem('setu-v1',JSON.stringify(s))}"); click(o, 'tick', 'quiet')
-        same((notes(one), S(one)['profile']['salary'], S(one)['profile']['ukItems'][1]['amt'], 'quiet' in json.dumps(S(one)['checks'])), (['Quiet', 'Zzsecret shop'], 71000, 66, True), 'both tabs changed something'); o.evaluate("window.deaf=false")
-        # a save in the old app that loses a race is sent again, not forgotten
-        hit = []
-        def race(m, p, b):
-            if m == 'PATCH' and not hit: hit.append(1); sv.row().update(sv.stamp({'updated_at': '2026-12-15T10:00:00.000Z'}))
-        one.close(); sync(o); click(o, 'tick', 'raced'); sv.fail = race; sync(o); sv.fail = None; o.wait_for_timeout(900); sync(o, two); assert hit and all('raced' in json.dumps(S(p)['checks']) for p in (two, o)), 'a save in the old app that lost a race was dropped'
-        # 16. "Start over" in the old app leaves the online copy and other devices alone
-        had = notes(two); o.on('dialog', lambda d: d.accept()); click(o, 'set', 'reset'); p = o.context.new_page(); o.close(); p.goto(a.url); p.wait_for_timeout(600); sync(p, two); same((notes(two), p.evaluate("Object.keys(localStorage).filter(k=>/sync/.test(k))")), (had, []), 'after starting over in the old app'); close(two)
+        # 15. two tabs and another device: nothing comes and goes, and it settles, also with a split plan
+        sv, one = fresh_account(); edit(one, "s.split={amt:500,on:{},pct:{}}"); sync(one); o = tab2(one); two = dev(sv); sign_in(two); add(one, 's', 'Side'); sync(one, two)
+        for _ in range(3): sync(o, two, one)
+        n = len(sv.log); sync(o, one, two, o); same([x[0] for x in sv.log[n:] if x[0] != 'GET'], [], 'uploads with nothing changed')
+        for p in (one, two): same((notes(p), S(p)['split']['amt']), (['Side', 'Zzsecret shop'], 500), 'with two tabs open')
+        # 16. "Start over" leaves the online copy and other devices alone
+        o.close(); had = notes(two); a.tab(one, 'Settings'); one.get_by_role('button', name='Start over').click(); D(one).get_by_role('button', name='Delete everything').click(); one.get_by_role('button', name='Set up').wait_for(); one.wait_for_timeout(600); sync(one, two); same((notes(two), one.evaluate("Object.keys(localStorage).filter(k=>/sync/.test(k))")), (had, []), 'after starting over'); close(one, two)
         # 17. interrupted while updating or resetting on a signed-in device: trying again, or signing in, works
         sv, p, v = old_account(); sv.sessions['acc90'] = sv.sessions['ref90'] = sv.jwt['acc90'] = 'u-old'; p.evaluate("([d,s])=>{localStorage.setItem('setu-v1',d);localStorage.setItem('setu-sync-base',d);localStorage.setItem('setu-sync',s)}", [json.dumps(data), json.dumps({'email': ME, 'uid': 'u-old', 'access': 'acc90', 'refresh': 'ref90', 'exp': 1797330000000 + 3600000, 'key': v['key'], 'salt': v['salt'], 'pw': 1, 'last': 1})]); p.reload()
         form(p); press(p, 'Update now'); fill(p, New_password=OLD + '4', Type_it_again=OLD + '4'); sv.fail = lambda m, *x: 'before' if m == 'PUT' else None; press(p, 'Save new password'); alert(p); sv.fail = None; fill(p, New_password=NEW, Type_it_again=NEW); press(p, 'Save new password'); gone(p); same((notes(p), json.loads(sv.row()['salt'])['id']), (['Zzsecret shop'], v['salt']), 'updated at the second try'); q = dev(sv); sign_in(q, NEW); same(notes(q), ['Zzsecret shop'], 'a new device'); close(p, q)
@@ -217,3 +205,25 @@ def check(a, DATA, same, part):
         # 18. a link for someone else's account says so; a link is cleared from the address even when the saved data can't be read
         sv, p = fresh_account(); sv.users['evil@example.com'] = {'id': 'u-evil', 'email': 'evil@example.com', 'pw': 'q', 'ok': True}; reset_link(p, 'evil@example.com'); D(p).get_by_text('different account').wait_for(); same(json.loads(p.evaluate("localStorage.getItem('setu-sync')"))['email'], ME, 'still signed in as')
         p.evaluate("localStorage.setItem('setu-v1','{bad')"); p.goto('about:blank'); p.goto(a.url + '#access_token=SECRET&type=recovery'); p.wait_for_timeout(400); assert 'SECRET' not in p.url, 'the token stays in the address'; close(p); same(a.errors, [], 'errors')
+
+    if part == 6:
+        # 19. an empty tab left open while this browser signs in, and then while it syncs
+        for deaf in (False, True):
+            sv, lap = fresh_account(); p = dev(sv); o = tab2(p); o.evaluate('d=>{window.deaf=d}', deaf)
+            sign_in(p); sync(o, p, lap, o)
+            for q in (p, lap): same((S(q)['profile']['name'], notes(q), len(S(q)['holdings'])), ('Test', ['Zzsecret shop'], 1), f'after the empty tab synced, deaf={deaf}')
+            add(lap, 'l', 'From laptop'); sync(lap, o, p); same(notes(p), ['From laptop', 'Zzsecret shop'], 'still syncing'); close(lap, p)
+        # 20. saved data that disappears from one device, while it stays signed in, comes back from the account
+        sv, lap = fresh_account(); p = dev(sv); sign_in(p); p.evaluate("localStorage.removeItem('setu-v1')"); p.goto('about:blank'); p.goto(a.url); p.wait_for_timeout(700); sync(p, lap)
+        for q in (p, lap): same((S(q)['profile']['name'], notes(q), S(q)['checks']), ('Test', ['Zzsecret shop'], data['checks']), 'after one device lost its data')
+        close(lap, p)
+        # 21. "forgot password", choosing the password the account already has: it opens, and nothing is replaced
+        sv, lap = fresh_account(); q = dev(sv); reset_link(q); new_pw(q, PW); gone(q); same(notes(q), ['Zzsecret shop'], 'after choosing the same password'); sync(lap); same(notes(lap), ['Zzsecret shop'], 'the other device'); close(lap, q)
+        # 22. a tab still running an earlier version empties the online copy: a device that has the data puts it back
+        sv, lap = fresh_account(); ph = dev(sv); sign_in(ph); q = ph
+        sync(q); sv.row().update(sv.stamp({'updated_at': '2026-12-15T10:00:01.000Z', 'data': q.evaluate("""async()=>{const k=JSON.parse(localStorage.getItem('setu-sync')).key,b=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),u=x=>btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,''),iv=crypto.getRandomValues(new Uint8Array(12));
+          return '0.'+u(iv)+'.'+u(await crypto.subtle.encrypt({name:'AES-GCM',iv},await crypto.subtle.importKey('raw',b(k),'AES-GCM',false,['encrypt']),new TextEncoder().encode(JSON.stringify({v:1,profile:null,items:[],checks:{}}))))}""")}))
+        sync(q, lap, q, lap)
+        for d in (q, lap): same(((S(d)['profile'] or {}).get('name'), notes(d), len(S(d)['holdings'])), ('Test', ['Zzsecret shop'], 1), 'after the online copy was emptied')
+        close(lap, q)
+        same(a.errors, [], 'errors')

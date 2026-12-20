@@ -118,9 +118,9 @@ def newer_data_is_kept(a):
     pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); put(pg, newer); pg.get_by_role('button', name='Gym').click(); pg.get_by_role('dialog').get_by_label('Amount').fill('60')
     pg.get_by_role('button', name='Save', exact=True).click()
     same([(b['id'], b['amt']) for b in a.state(pg)['profile']['ukItems']], [('a', 142), ('b', 60), ('c', 600), ('z', 9)], 'bills after changing one'); same(a.state(pg)['profile']['salary'], 70000, 'salary after changing a bill'); pg.context.close()
-    # the real journey: Settings, the old app, Back
-    pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); pg.get_by_role('link', name='Open full settings').click(); pg.wait_for_url('**/legacy.html'); put(pg, newer); pg.go_back(); pg.wait_for_timeout(300)
-    a.tab(pg, 'Settings'); f = pg.get_by_label('Your name'); f.fill('Another'); f.blur(); check(pg, 'after coming back from the old app', name='Another')
+    # the real journey: Settings, another page, newer data saved meanwhile, Back
+    pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); pg.get_by_role('link', name='Privacy').click(); pg.wait_for_url('**/privacy.html'); put(pg, newer); pg.go_back(); pg.wait_for_timeout(300)
+    a.tab(pg, 'Settings'); f = pg.get_by_label('Your name'); f.fill('Another'); f.blur(); check(pg, 'after coming back from another page', name='Another')
     a.tab(pg, 'Wealth'); same(pg.get_by_label('Total this month').input_value(), '777', 'Wealth plan shown'); pg.context.close()
     # two tabs: the open one follows, but never wipes what is being typed
     pg = a.open({**DATA, 'recur': []}); a.tab(pg, 'Settings'); pg.get_by_label('Your name').fill('Typing'); p2 = pg.context.new_page(); p2.goto(a.url); put(p2, newer); pg.wait_for_timeout(200)
@@ -220,9 +220,7 @@ def everyday_money_is_edited(a):
     press('Remove'); same(len(S()['holdings']), n - 1, 'removed'); pg.get_by_test_id('toast-undo').click(); same(len(S()['holdings']), n, 'after Undo')
     same(a.errors, [], 'errors'); now = money(_show(a, pg)); s = S()
     same((s['items'], s['profile']['ukItems'], s['ilr']), (data['items'], BILLS, data['ilr']), 'everything else')
-    pg.goto(a.url + 'legacy.html'); pg.wait_for_timeout(700); assert f'£{now:,.0f}' in pg.locator('body').inner_text(), f'the old app shows another balance than £{now:,.0f}'
-    for t in ('wealth', 'spend'): pg.evaluate("t=>{const b=document.createElement('button');b.dataset.tab=t;document.querySelector('#app,body').appendChild(b);b.click()}", t); pg.wait_for_timeout(200)
-    same(a.errors, [], 'errors in the old app'); pg.context.close()
+    pg.context.close()
     # prices that arrive late never cancel an Undo, and never keep data someone asked to delete; a long visit gets new prices
     LF = {'id': 'm', 'cty': 'in', 'type': 'mf', 'src': 'mf', 'code': '11', 'name': 'Fund', 'value': 1000, 'paid': 1000, 'hist': [], 'tx': [{'id': 't', 'd': '2026-12-01', 'amt': 1000}]}; SH = {'id': 's', 'cty': 'in', 'type': 'shares', 'src': 'stk', 'code': 'TCS', 'name': 'TCS', 'value': 100, 'paid': 100, 'hist': [], 'tx': [], 'hold': {'d': '2026-12-01', 'units': 1, 'paid': 100}}
     late = {**data, 'holdings': data['holdings'] + [LF, SH, {'id': 'z', 'name': 'No country', 'type': 'pension', 'value': 5, 'paid': 5, 'hist': []}]}; held, price = [], [100]
@@ -284,6 +282,7 @@ def update_arrives(a):
 def opens_offline(a):
     update_arrives(a)
     pg = a.open(); pg.wait_for_timeout(2500)                     # one visit only
+    pg.goto(a.url + 'legacy.html'); same(pg.url, a.url, 'a bookmark to the removed old app opens'); assert pg.locator('.balance-gbp').count(), 'no data after opening an old bookmark'
     a.server.shutdown(); a.server.server_close()                # really gone, not just simulated
     try: pg.reload(timeout=5000)
     except Exception: raise AssertionError('the app does not open without a connection')
@@ -294,7 +293,7 @@ def data_is_kept_and_opens_offline(a): data_is_kept(a); opens_offline(a)
 def account_and_sync(a):
     def part(n):   # each with its own browser
         with sync_playwright() as pw: b = App(pw, a.url); account.check(b, DATA, same, n); b.b.close()
-    with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(6)]]
+    with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(7)]]
 
 LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: everyday_money_is_edited}
 def run(n):

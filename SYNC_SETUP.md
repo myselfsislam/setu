@@ -32,5 +32,5 @@ Project `bdufafdctkrjakmixsuq` (EU West). The address and the public `anon` key 
 - **Password → two keys** (`src/lib/sync/crypto.ts`): PBKDF2-SHA256, 600,000 rounds, salted with the email, then HKDF. `auth` is sent as the Supabase password. `wrap` stays on the device and opens the random vault key.
 - **`vaults.salt`** holds `{"v":2,"id":…,"w":[…]}`, the vault key wrapped by `wrap`. `id` names this online copy: a device merges without asking only if it was in sync with the same one. A plain salt means an account from the old app, where the password itself was sent and was the key.
 - **Changing a password** saves the data under a new key that both passwords open, then changes the sign-in, then removes the old way in. Stopping anywhere leaves one password that works.
-- **The session** in `setu-sync` keeps the old app's format, so `legacy.html` syncs with the same sign-in. It can't sign anyone in itself.
+- **The session** in `setu-sync` keeps the old app's format, so devices that signed in there stay signed in. The old app was removed on 2026-12-20.
 - Tests: `tests/unit/sync.test.ts`, and `tests/account.py` through checklist line 9.

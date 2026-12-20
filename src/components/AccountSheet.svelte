@@ -149,7 +149,7 @@
   <p>Your account and this device have different data. What should Setu keep?</p>
   {#each [['online', 'Use my online data', `${size(ready!.remote)}, saved ${longDate(isoDay(new Date(ready!.row?.updated_at ?? Date.now())))}. This device’s data is kept for 7 days in case you change your mind.`],
     ['both', 'Put both together', 'Keeps every entry from both. Where they differ, the online version is used.'],
-    ['device', 'Use this device’s data', `${size($appState)}. Replaces the online copy. You can’t undo this.`]] as [k, t, sub]}
+    ['device', 'Use this device’s data', `${size($appState)}. Replaces the online copy, and the data on your other signed-in devices. You can’t undo this.`]] as [k, t, sub]}
   <label class="opt"><input type="radio" name="choice" value={k} bind:group={choice} /><span>{t}<small>{sub}</small></span></label>
   {/each}
   {@render acts('Continue')}

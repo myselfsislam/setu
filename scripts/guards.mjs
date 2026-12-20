@@ -2,7 +2,6 @@
 // Source guard greps (architecture §14, SEC-D3/D6, ADR-000/ADR-006). Needs `main` available (CI: fetch-depth 0).
 import { readFileSync, readdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 
 const fail = [], warn = [];
 const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
@@ -11,13 +10,6 @@ const text = f => readFileSync(f, 'utf8');
 const base = process.env.GUARD_BASE || 'origin/main';
 const git = c => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
 const ref = git(`git rev-parse --verify ${base}`) ? base : (git('git rev-parse --verify main') ? 'main' : null);
-
-// legacy.html is frozen (ADR-000). Change this only for an edit the owner has approved.
-// 2026-12-19: the privacy wording on two screens, which promised more than sync does.
-// 2026-12-20: accounts are managed in the new app; the old sign-in screens, which sent the password itself, are gone.
-// The same day: it picks up what other tabs saved before it saves or syncs, so it can't undo their changes.
-const LEGACY_SHA256 = '7ccde584cb8386bc3127ee8338877663d54133e1a8e59e832a3db826d16936d2';
-if (createHash('sha256').update(readFileSync('legacy.html')).digest('hex') !== LEGACY_SHA256) fail.push('legacy.html changed (frozen, ADR-000)');
 
 for (const f of src) {
   const t = text(f);

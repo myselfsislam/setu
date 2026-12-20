@@ -1,14 +1,16 @@
-"""Home in the new app against the old app (legacy.html): same made-up data in, same totals out.
-Prereq: npm run build. Usage: python tests/parity.py [random cases, default 40] [seed]
+"""Home and Wealth against the answers of the old app (legacy.html, removed 2026-12-20): same made-up data in, same totals out.
+Prereq: npm run build. Usage: python tests/parity.py
 Named cases first, then random finances. Compares the balance, bills paid, spending and money in, and what each investment is worth.
-The old app keeps its functions private, so the copy served here exposes one. The file itself isn't changed."""
-import concurrent.futures as cf, datetime, functools, http.server, json, os, random, re, sys, threading
+parity.json holds what the old app showed for each case, recorded just before it was removed. Its figures can't be made again:
+if a rule changes on purpose (new tax year, new feature), correct the case that changed and say why."""
+import concurrent.futures as cf, datetime, functools, hashlib, http.server, json, os, random, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); DIST = ROOT + '/dist'
-COUNT = int(sys.argv[1]) if len(sys.argv) > 1 else 40; SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-LEGACY = open(ROOT + '/legacy.html').read().replace('window.__setuBills={', 'window.__bp=function(){return bankParts(mKey())};window.__rl=function(){refreshLinked();return S.holdings};window.__setuBills={', 1)
-assert '__bp' in LEGACY, 'legacy.html changed: expose bankParts another way'
+COUNT, SEED = 80, 1   # the recorded cases
+OLD = json.load(open(ROOT + '/tests/parity.json'))
+def stamp(now, data):   # the data a case was recorded with; `at` depends on this computer's time zone
+    return hashlib.sha256(json.dumps([now, data], sort_keys=True, default=str).replace(str(data.get('etfAt')), '').encode()).hexdigest()[:12]
 
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path): return super().translate_path(path.replace('/setu/', '/', 1))
@@ -88,10 +90,10 @@ def compare(cases):
             def page(path):
                 c = b.new_context(viewport={'width': 1280, 'height': 900}, service_workers='block', timezone_id='Europe/London')
                 c.add_init_script(f"if(!localStorage.getItem('setu-v1'))localStorage.setItem('setu-v1',{json.dumps(json.dumps(data))})")
-                c.route(lambda u: not u.startswith(URL), lambda r: r.abort()); c.route('**/legacy.html', lambda r: r.fulfill(content_type='text/html', body=LEGACY))
+                c.route(lambda u: not u.startswith(URL), lambda r: r.abort())
                 pg = c.new_page(); pg.clock.set_fixed_time(now); pg.goto(URL + path); return pg
             try:
-                o = page('legacy.html'); old = o.evaluate('__bp()'); worth = o.evaluate('__rl()') if data.get('holdings') else []; o.context.close()
+                old = OLD[name]; worth = old['holdings']; assert stamp(now, data) == old['data'], 'not the data this was recorded with'
                 n = page(''); hero = {m.locator('.metric-label').inner_text(): money(m.locator('.metric-val').inner_text()) for m in n.locator('.metric').all()}
                 got = {'balance': money(n.locator('.balance-gbp').inner_text()), 'bills paid': hero['Bills paid'], 'spent': hero['Spent'], 'money in': money(n.locator('.hero-sub').inner_text())}; n.get_by_role('tab', name='Spending').click(); n.wait_for_timeout(60)
                 got['Spending tab'] = money(n.locator('.sum-val').first.inner_text())

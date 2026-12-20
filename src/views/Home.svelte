@@ -225,7 +225,7 @@
   </div>
   {/if}
 
-  <!-- Empty device: point existing users to sync / backup restore in the full app -->
+  <!-- Empty device: point existing users to sign-in or backup restore -->
   {#if isEmpty}
   <div class="restore card" role="note">
     <p class="setup-title">Already use Setu?</p>

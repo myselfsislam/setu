@@ -1,5 +1,5 @@
 /* Setu service worker: works offline, keeps the app fast. Bump VERSION on every release. */
-const VERSION = 'setu-v86-2026-12-20-account';
+const VERSION = 'setu-v88-2026-12-20-one-app';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2', './icons/setu-192.png', './icons/setu-512.png', './icons/apple-touch-icon.png'];
 
 // Pages may be reused for 10 minutes by the browser (GitHub Pages says so). Always ask if there is a newer one.
@@ -29,6 +29,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req, { cache: 'no-store' }).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(url.pathname, copy)); } return r; }).catch(() => caches.match(url.pathname)));
     return;
   }
+  // The old app is gone. A bookmark to it opens this one, which uses the same data.
+  if (req.mode === 'navigate' && url.pathname.endsWith('/legacy.html')) { e.respondWith(Response.redirect('./')); return; }
   // The app page: network first so updates arrive, cached copy when offline.
   if (req.mode === 'navigate') {
     // Each page is cached under its own address (app and guides), so the app is never replaced by a guide.

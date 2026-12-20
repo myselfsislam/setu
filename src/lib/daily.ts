@@ -1,7 +1,7 @@
 // Day-to-day money maths: pay-period months, bills, the bank balance and today's allowance.
-// Ports the legacy app's rules (legacy.html: mKey, periodRange, commitments, billsFor, bankParts, dayAllow) so both
+// Ports the rules of the old app, removed 2026-12-20 (mKey, periodRange, commitments, billsFor, bankParts, dayAllow) so both
 // apps show the same figures for the same setu-v1 data. Every screen reads months, bills and the balance
-// from here; tests/parity.py compares them with legacy.html. Pure: `today` (local YYYY-MM-DD), the FX rate and the pay estimate are passed in.
+// from here. Pure: `today` (local YYYY-MM-DD), the FX rate and the pay estimate are passed in.
 import type { AppState, Commitment, Credit, MonthData, Profile } from './types.ts';
 
 // ── Dates (local time; toISOString() would shift a day, or a month, during British Summer Time) ──

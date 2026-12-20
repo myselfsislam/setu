@@ -1,0 +1,1829 @@
+{
+"nothing special": {
+"data": "a7d359b7e785",
+"bank": 2359.776,
+"paid": 1476.674,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"other money in": {
+"data": "228ffb2b0851",
+"bank": 2559.776,
+"paid": 1476.674,
+"spent": 40,
+"moneyIn": 4076.45,
+"holdings": []
+},
+"India loan from UK pay": {
+"data": "286f039080cf",
+"bank": 2190.428,
+"paid": 1646.022,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"India loan as one old total": {
+"data": "c633c7521069",
+"bank": 2232.765,
+"paid": 1603.685,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"bill skipped this month": {
+"data": "7091a6beeda3",
+"bank": 2501.776,
+"paid": 1334.674,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"India bill marked unpaid": {
+"data": "fd8756a5b8f8",
+"bank": 2444.45,
+"paid": 1392,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"bill paid with another amount": {
+"data": "1bbd89f974de",
+"bank": 2304.776,
+"paid": 1531.674,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"salary early": {
+"data": "7b0651120507",
+"bank": 2303.326,
+"paid": 1526.674,
+"spent": 70,
+"moneyIn": 3900,
+"holdings": []
+},
+"salary late": {
+"data": "098b5b7256c2",
+"bank": 2423.326,
+"paid": 1476.674,
+"spent": 0,
+"moneyIn": 3900,
+"holdings": []
+},
+"salary 15 days early across the clock change": {
+"data": "4cc32c97ff0a",
+"bank": 3649.776,
+"paid": 226.674,
+"spent": 0,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"month without a salary": {
+"data": "210bb8a3aca0",
+"bank": 2459.776,
+"paid": 1476.674,
+"spent": 40,
+"moneyIn": 3976.45,
+"holdings": []
+},
+"UK bills as one total": {
+"data": "c2c3bca7e9ff",
+"bank": 2201.776,
+"paid": 1634.674,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"India as one total": {
+"data": "eeee86154890",
+"bank": 2190.428,
+"paid": 1646.022,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"oldest India total": {
+"data": "210f1484c44a",
+"bank": 2275.102,
+"paid": 1561.348,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"repeating cost": {
+"data": "c90c1ca6f056",
+"bank": 2329.776,
+"paid": 1506.674,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"repeating cost already logged": {
+"data": "60299ede7b5c",
+"bank": 2369.776,
+"paid": 1476.674,
+"spent": 30,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"Scotland as text, blank pension": {
+"data": "df1071c6ce34",
+"bank": 2104.1993,
+"paid": 1476.674,
+"spent": 40,
+"moneyIn": 3620.8733,
+"holdings": []
+},
+"bills not paid automatically": {
+"data": "e950d0bf3754",
+"bank": 3836.45,
+"paid": 0,
+"spent": 40,
+"moneyIn": 3876.45,
+"holdings": []
+},
+"random 0 (seed 1)": {
+"data": "e58b4646687a",
+"bank": 5596.8992,
+"paid": 0,
+"spent": 121.11,
+"moneyIn": 5925.2792,
+"holdings": [
+{
+"id": "h0",
+"value": 58288.0132,
+"paid": 18236
+},
+{
+"id": "h1",
+"value": 57926.025,
+"paid": 12973
+}
+]
+},
+"random 1 (seed 1)": {
+"data": "f47b002d07e7",
+"bank": 66.4058,
+"paid": 1271,
+"spent": 0,
+"moneyIn": 1337.4058,
+"holdings": []
+},
+"random 2 (seed 1)": {
+"data": "988c4caef2a9",
+"bank": 695.5067,
+"paid": 1400,
+"spent": 0,
+"moneyIn": 2185.2467,
+"holdings": []
+},
+"random 3 (seed 1)": {
+"data": "9ef8d3cc3684",
+"bank": 2753.68,
+"paid": 375,
+"spent": 147.87,
+"moneyIn": 3226.55,
+"holdings": [
+{
+"id": "h0",
+"value": 40833.943,
+"paid": 16621
+},
+{
+"id": "h1",
+"value": 154616.6219,
+"paid": 3504
+},
+{
+"id": "h2",
+"value": 9289,
+"paid": 9289
+},
+{
+"id": "h3",
+"value": 95818.7516,
+"paid": 16584
+},
+{
+"id": "h4",
+"value": 58899,
+"paid": 58899
+}
+]
+},
+"random 4 (seed 1)": {
+"data": "292b1adea3f2",
+"bank": 4746.7267,
+"paid": 2711.2345,
+"spent": 72.48,
+"moneyIn": 7659.6312,
+"holdings": [
+{
+"id": "h0",
+"value": 43951.1362,
+"paid": 43369
+},
+{
+"id": "h1",
+"value": 63770,
+"paid": 63770
+},
+{
+"id": "h2",
+"value": 36718,
+"paid": 36718
+},
+{
+"id": "h3",
+"value": 12965.2495,
+"paid": 10729
+},
+{
+"id": "h4",
+"value": 25111.8169,
+"paid": 20197
+}
+]
+},
+"random 5 (seed 1)": {
+"data": "96041a90e753",
+"bank": 5687.3771,
+"paid": 158,
+"spent": 0,
+"moneyIn": 5845.3771,
+"holdings": [
+{
+"id": "h0",
+"value": 82849,
+"paid": 82849
+},
+{
+"id": "h1",
+"value": 11204.4085,
+"paid": 10483
+}
+]
+},
+"random 6 (seed 1)": {
+"data": "7084d99371d7",
+"bank": 2215.6745,
+"paid": 1006.4555,
+"spent": 88.42,
+"moneyIn": 3377.55,
+"holdings": [
+{
+"id": "h0",
+"value": 5684,
+"paid": 5684
+},
+{
+"id": "h1",
+"value": 62986.6027,
+"paid": 3989
+},
+{
+"id": "h2",
+"value": 23149,
+"paid": 23149
+},
+{
+"id": "h3",
+"value": 48886.5073,
+"paid": 44764
+},
+{
+"id": "h4",
+"value": 66361.9596,
+"paid": 23808
+}
+]
+},
+"random 7 (seed 1)": {
+"data": "3fff9f81e823",
+"bank": 3036.22,
+"paid": 0,
+"spent": 164.33,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 66343.9035,
+"paid": 61095
+},
+{
+"id": "h1",
+"value": 81621,
+"paid": 81621
+},
+{
+"id": "h2",
+"value": 46833.7774,
+"paid": 18239
+}
+]
+},
+"random 8 (seed 1)": {
+"data": "33c29f985381",
+"bank": 3556.0192,
+"paid": 221,
+"spent": 7.26,
+"moneyIn": 3727.2792,
+"holdings": []
+},
+"random 9 (seed 1)": {
+"data": "8c42ca8505d7",
+"bank": 6326.8858,
+"paid": 0,
+"spent": 211.88,
+"moneyIn": 6600.8558,
+"holdings": [
+{
+"id": "h0",
+"value": 2240.313,
+"paid": 2000
+},
+{
+"id": "h1",
+"value": 17221.9535,
+"paid": 15408
+}
+]
+},
+"random 10 (seed 1)": {
+"data": "3e60f9e11d3f",
+"bank": -1649.99,
+"paid": 1400,
+"spent": 95.99,
+"moneyIn": 0,
+"holdings": [
+{
+"id": "h0",
+"value": 744056.778,
+"paid": 6759
+}
+]
+},
+"random 11 (seed 1)": {
+"data": "4a7f067074ad",
+"bank": 3002.48,
+"paid": 0,
+"spent": 198.07,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 45348.2526,
+"paid": 7686
+},
+{
+"id": "h1",
+"value": 19662.9955,
+"paid": 15480
+},
+{
+"id": "h2",
+"value": 0,
+"paid": 0
+},
+{
+"id": "h3",
+"value": 14448,
+"paid": 14448
+}
+]
+},
+"random 12 (seed 1)": {
+"data": "0d8a56d6e18b",
+"bank": 7013.9512,
+"paid": 0,
+"spent": 296.68,
+"moneyIn": 7276.6312,
+"holdings": []
+},
+"random 13 (seed 1)": {
+"data": "8f7825457f18",
+"bank": 2812.55,
+"paid": 407,
+"spent": 0,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 1204172.1552,
+"paid": 6368
+},
+{
+"id": "h1",
+"value": 76514.8417,
+"paid": 75623
+}
+]
+},
+"random 14 (seed 1)": {
+"data": "bdb2a1db36bf",
+"bank": 0.26,
+"paid": 30,
+"spent": 36.74,
+"moneyIn": 67,
+"holdings": [
+{
+"id": "h0",
+"value": 16141,
+"paid": 16141
+},
+{
+"id": "h1",
+"value": 29327,
+"paid": 29327
+},
+{
+"id": "h2",
+"value": 51872,
+"paid": 51872
+},
+{
+"id": "h3",
+"value": 70503.8421,
+"paid": 65953
+},
+{
+"id": "h4",
+"value": 9121.7926,
+"paid": 4500
+}
+]
+},
+"random 15 (seed 1)": {
+"data": "cc34b455aa0f",
+"bank": 4393.4133,
+"paid": 1400,
+"spent": 151.25,
+"moneyIn": 5944.6633,
+"holdings": []
+},
+"random 16 (seed 1)": {
+"data": "58cab9c9a2f6",
+"bank": 3053.41,
+"paid": 416,
+"spent": 39.13,
+"moneyIn": 3580.55,
+"holdings": [
+{
+"id": "h0",
+"value": 219.096,
+"paid": 166
+},
+{
+"id": "h1",
+"value": 777,
+"paid": 29275
+},
+{
+"id": "h2",
+"value": 10651,
+"paid": 10651
+},
+{
+"id": "h3",
+"value": 84328.3936,
+"paid": 79733
+}
+]
+},
+"random 17 (seed 1)": {
+"data": "6ed50f5b04c7",
+"bank": 4813.8279,
+"paid": 1787.0279,
+"spent": 0,
+"moneyIn": 6600.8558,
+"holdings": [
+{
+"id": "h0",
+"value": 84301,
+"paid": 84301
+},
+{
+"id": "h1",
+"value": 30100.9461,
+"paid": 27691
+},
+{
+"id": "h2",
+"value": 85106,
+"paid": 85106
+},
+{
+"id": "h3",
+"value": 59189.0867,
+"paid": 13160
+}
+]
+},
+"random 18 (seed 1)": {
+"data": "f6df61def2e1",
+"bank": 1324.92,
+"paid": 0,
+"spent": 48.38,
+"moneyIn": 1373.3,
+"holdings": [
+{
+"id": "h0",
+"value": 88769.9475,
+"paid": 85657
+},
+{
+"id": "h1",
+"value": 80562.7924,
+"paid": 73097
+}
+]
+},
+"random 19 (seed 1)": {
+"data": "3504f4c28c1f",
+"bank": 2865.7648,
+"paid": 301.0652,
+"spent": 0,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 11770.3243,
+"paid": 11246
+},
+{
+"id": "h1",
+"value": 777,
+"paid": 9636
+},
+{
+"id": "h2",
+"value": 1229267.8656,
+"paid": 18869
+},
+{
+"id": "h3",
+"value": 9973.4088,
+"paid": 9156
+},
+{
+"id": "h4",
+"value": 43687,
+"paid": 43687
+}
+]
+},
+"random 20 (seed 1)": {
+"data": "cc823196d7d5",
+"bank": -486.97,
+"paid": 352,
+"spent": 117.7,
+"moneyIn": 0,
+"holdings": [
+{
+"id": "h0",
+"value": 59516,
+"paid": 59516
+}
+]
+},
+"random 21 (seed 1)": {
+"data": "5da937c8fc25",
+"bank": 4323.935,
+"paid": 0,
+"spent": 61.52,
+"moneyIn": 4424.375,
+"holdings": [
+{
+"id": "h0",
+"value": 84044.4132,
+"paid": 76956
+},
+{
+"id": "h1",
+"value": 92912.0064,
+"paid": 16344
+},
+{
+"id": "h2",
+"value": 52139.0365,
+"paid": 51323
+},
+{
+"id": "h3",
+"value": 40459,
+"paid": 40459
+},
+{
+"id": "h4",
+"value": 25048,
+"paid": 25048
+}
+]
+},
+"random 22 (seed 1)": {
+"data": "ddf7f09a47fb",
+"bank": 5617.4229,
+"paid": 177.8154,
+"spent": 111.21,
+"moneyIn": 5919.7083,
+"holdings": [
+{
+"id": "h0",
+"value": 1869803.196,
+"paid": 15058
+},
+{
+"id": "h1",
+"value": 77909.5439,
+"paid": 74504
+},
+{
+"id": "h2",
+"value": 6285.2405,
+"paid": 6047
+},
+{
+"id": "h3",
+"value": 2087946.9022,
+"paid": 21699
+}
+]
+},
+"random 23 (seed 1)": {
+"data": "dcec58a0f1be",
+"bank": 6618.86,
+"paid": 267,
+"spent": 118.23,
+"moneyIn": 7004.09,
+"holdings": [
+{
+"id": "h0",
+"value": 42323,
+"paid": 42323
+},
+{
+"id": "h1",
+"value": 1527.0137,
+"paid": 1500
+},
+{
+"id": "h2",
+"value": 61854.4113,
+"paid": 60902
+}
+]
+},
+"random 24 (seed 1)": {
+"data": "7e4367b1a69a",
+"bank": 1582.9358,
+"paid": 229,
+"spent": 0,
+"moneyIn": 1881.6058,
+"holdings": [
+{
+"id": "h0",
+"value": 72584,
+"paid": 72584
+}
+]
+},
+"random 25 (seed 1)": {
+"data": "a6f38d24a331",
+"bank": 5454.3771,
+"paid": 197,
+"spent": 0,
+"moneyIn": 5651.3771,
+"holdings": [
+{
+"id": "h0",
+"value": 1722.2432,
+"paid": 1651
+}
+]
+},
+"random 26 (seed 1)": {
+"data": "e7d3c5311f99",
+"bank": 1181.06,
+"paid": 0,
+"spent": 129.52,
+"moneyIn": 1310.58,
+"holdings": [
+{
+"id": "h0",
+"value": 9852,
+"paid": 9852
+},
+{
+"id": "h1",
+"value": 221466.585,
+"paid": 25570
+},
+{
+"id": "h2",
+"value": 35663.9433,
+"paid": 34608
+}
+]
+},
+"random 27 (seed 1)": {
+"data": "2ff91ea2981f",
+"bank": 721.41,
+"paid": 539.9458,
+"spent": 76.05,
+"moneyIn": 1337.4058,
+"holdings": [
+{
+"id": "h0",
+"value": 15507.0047,
+"paid": 5000
+},
+{
+"id": "h1",
+"value": 17089.7212,
+"paid": 10960
+},
+{
+"id": "h2",
+"value": 25138.4,
+"paid": 22731
+}
+]
+},
+"random 28 (seed 1)": {
+"data": "7a90ca4259f2",
+"bank": -30.29,
+"paid": 0,
+"spent": 30.29,
+"moneyIn": 0,
+"holdings": []
+},
+"random 29 (seed 1)": {
+"data": "048f0941538b",
+"bank": 2751.6229,
+"paid": 336.9771,
+"spent": 109.65,
+"moneyIn": 3200.55,
+"holdings": []
+},
+"random 30 (seed 1)": {
+"data": "606cd3263b54",
+"bank": 2159.4167,
+"paid": 0,
+"spent": 62.25,
+"moneyIn": 2240.7667,
+"holdings": [
+{
+"id": "h0",
+"value": 57588.4812,
+"paid": 54104
+},
+{
+"id": "h1",
+"value": 33641.344,
+"paid": 18291
+},
+{
+"id": "h2",
+"value": 21616.8764,
+"paid": 6292
+},
+{
+"id": "h3",
+"value": 34139.2834,
+"paid": 33903
+}
+]
+},
+"random 31 (seed 1)": {
+"data": "0e2f3ee08024",
+"bank": 798.33,
+"paid": 2208,
+"spent": 86.06,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 0,
+"paid": 0
+},
+{
+"id": "h1",
+"value": 56838.1672,
+"paid": 53639
+},
+{
+"id": "h2",
+"value": 85315,
+"paid": 85315
+},
+{
+"id": "h3",
+"value": 38527.1068,
+"paid": 35351
+}
+]
+},
+"random 32 (seed 1)": {
+"data": "5364c9d59b7c",
+"bank": 1174.6267,
+"paid": 1400,
+"spent": 104.14,
+"moneyIn": 2678.7667,
+"holdings": [
+{
+"id": "h0",
+"value": 47180.1799,
+"paid": 18651
+},
+{
+"id": "h1",
+"value": 52529,
+"paid": 52529
+},
+{
+"id": "h2",
+"value": 25531.0037,
+"paid": 18489
+},
+{
+"id": "h3",
+"value": 484.2657,
+"paid": 500
+},
+{
+"id": "h4",
+"value": 777,
+"paid": 0
+}
+]
+},
+"random 33 (seed 1)": {
+"data": "568cbf22d49e",
+"bank": -1683.1899,
+"paid": 1874.3099,
+"spent": 39.88,
+"moneyIn": 231,
+"holdings": [
+{
+"id": "h0",
+"value": 24522.8547,
+"paid": 13837
+},
+{
+"id": "h1",
+"value": 33398.4675,
+"paid": 31552
+},
+{
+"id": "h2",
+"value": 44032,
+"paid": 44032
+}
+]
+},
+"random 34 (seed 1)": {
+"data": "580423f1126c",
+"bank": 2185.2467,
+"paid": 0,
+"spent": 0,
+"moneyIn": 2185.2467,
+"holdings": [
+{
+"id": "h0",
+"value": 10245,
+"paid": 10245
+},
+{
+"id": "h1",
+"value": 9237.4189,
+"paid": 8098
+},
+{
+"id": "h2",
+"value": 20235.4093,
+"paid": 17987
+},
+{
+"id": "h3",
+"value": 67828.7001,
+"paid": 62554
+}
+]
+},
+"random 35 (seed 1)": {
+"data": "8a7c72295a60",
+"bank": 2633.94,
+"paid": 424,
+"spent": 193.55,
+"moneyIn": 3339.55,
+"holdings": [
+{
+"id": "h0",
+"value": 80655.8115,
+"paid": 11015
+},
+{
+"id": "h1",
+"value": 73323.465,
+"paid": 15867
+}
+]
+},
+"random 36 (seed 1)": {
+"data": "af872054c2e7",
+"bank": 5919.7083,
+"paid": 0,
+"spent": 0,
+"moneyIn": 5919.7083,
+"holdings": []
+},
+"random 37 (seed 1)": {
+"data": "35e664430470",
+"bank": 7455.09,
+"paid": 0,
+"spent": 0,
+"moneyIn": 7440.09,
+"holdings": [
+{
+"id": "h0",
+"value": 4290,
+"paid": 4290
+},
+{
+"id": "h1",
+"value": 128551.2,
+"paid": 14926
+},
+{
+"id": "h2",
+"value": 83558.28,
+"paid": 14454
+},
+{
+"id": "h3",
+"value": 85156.6821,
+"paid": 77080
+}
+]
+},
+"random 38 (seed 1)": {
+"data": "bff0bae8932a",
+"bank": -618.44,
+"paid": 638,
+"spent": 163.52,
+"moneyIn": 250,
+"holdings": [
+{
+"id": "h0",
+"value": 16422.0737,
+"paid": 13900
+},
+{
+"id": "h1",
+"value": 31841,
+"paid": 31841
+},
+{
+"id": "h2",
+"value": 84308,
+"paid": 84308
+}
+]
+},
+"random 39 (seed 1)": {
+"data": "6de921cd797e",
+"bank": 1369.48,
+"paid": 1758,
+"spent": 112.19,
+"moneyIn": 3308.55,
+"holdings": [
+{
+"id": "h0",
+"value": 1440.225,
+"paid": 3516
+},
+{
+"id": "h1",
+"value": 16802.625,
+"paid": 12336
+},
+{
+"id": "h2",
+"value": 60782,
+"paid": 60782
+},
+{
+"id": "h3",
+"value": 14402.25,
+"paid": 8291
+}
+]
+},
+"random 40 (seed 1)": {
+"data": "66486a0972dc",
+"bank": 1554.6808,
+"paid": 795,
+"spent": 16.82,
+"moneyIn": 2366.5008,
+"holdings": [
+{
+"id": "h0",
+"value": 106656.844,
+"paid": 13869
+},
+{
+"id": "h1",
+"value": 4416.1356,
+"paid": 4000
+}
+]
+},
+"random 41 (seed 1)": {
+"data": "904d78da555d",
+"bank": 2189.7475,
+"paid": 0,
+"spent": 103.13,
+"moneyIn": 2292.8775,
+"holdings": [
+{
+"id": "h0",
+"value": 8469.4187,
+"paid": 8599
+},
+{
+"id": "h1",
+"value": 16041.7408,
+"paid": 13539
+},
+{
+"id": "h2",
+"value": 14014.0416,
+"paid": 11952
+}
+]
+},
+"random 42 (seed 1)": {
+"data": "4786df961fca",
+"bank": 2454.23,
+"paid": 900,
+"spent": 66.32,
+"moneyIn": 3450.55,
+"holdings": [
+{
+"id": "h0",
+"value": 50485.3896,
+"paid": 49281
+},
+{
+"id": "h1",
+"value": 36892.9962,
+"paid": 24768
+},
+{
+"id": "h2",
+"value": 95433.7838,
+"paid": 87114
+},
+{
+"id": "h3",
+"value": 56047,
+"paid": 56047
+},
+{
+"id": "h4",
+"value": 75474.2324,
+"paid": 68674
+}
+]
+},
+"random 43 (seed 1)": {
+"data": "f369d2d3342f",
+"bank": -225.07,
+"paid": 0,
+"spent": 118.41,
+"moneyIn": 0,
+"holdings": []
+},
+"random 44 (seed 1)": {
+"data": "bc5222d56b99",
+"bank": -492.3704,
+"paid": 248.3404,
+"spent": 87.05,
+"moneyIn": 0,
+"holdings": [
+{
+"id": "h0",
+"value": 27534,
+"paid": 27534
+},
+{
+"id": "h1",
+"value": 451605.7488,
+"paid": 16183
+},
+{
+"id": "h2",
+"value": 26618.5728,
+"paid": 21809
+},
+{
+"id": "h3",
+"value": 16069.5944,
+"paid": 12615
+}
+]
+},
+"random 45 (seed 1)": {
+"data": "666255f0f725",
+"bank": 1800.55,
+"paid": 1400,
+"spent": 0,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 43812,
+"paid": 43812
+},
+{
+"id": "h1",
+"value": 71444.1494,
+"paid": 16820
+},
+{
+"id": "h2",
+"value": 802664.268,
+"paid": 10634
+},
+{
+"id": "h3",
+"value": 16596.191,
+"paid": 8996
+},
+{
+"id": "h4",
+"value": 53685.1155,
+"paid": 6351
+}
+]
+},
+"random 46 (seed 1)": {
+"data": "1ae1d29461c7",
+"bank": 1794.6058,
+"paid": 1337.2642,
+"spent": 28.68,
+"moneyIn": 3160.55,
+"holdings": [
+{
+"id": "h0",
+"value": 777,
+"paid": 13289
+},
+{
+"id": "h1",
+"value": 53445,
+"paid": 53445
+},
+{
+"id": "h2",
+"value": 5217.3582,
+"paid": 3000
+},
+{
+"id": "h3",
+"value": 777,
+"paid": 30135
+},
+{
+"id": "h4",
+"value": 4202.2568,
+"paid": 3500
+}
+]
+},
+"random 47 (seed 1)": {
+"data": "5eebaf8623af",
+"bank": -89.66,
+"paid": 0,
+"spent": 0,
+"moneyIn": 0,
+"holdings": []
+},
+"random 48 (seed 1)": {
+"data": "f49c0cc89f05",
+"bank": 51.5,
+"paid": 0,
+"spent": 159.26,
+"moneyIn": 200,
+"holdings": [
+{
+"id": "h0",
+"value": 727483.9601,
+"paid": 16256
+},
+{
+"id": "h1",
+"value": 7543,
+"paid": 7543
+},
+{
+"id": "h2",
+"value": 1211.846,
+"paid": 1250
+},
+{
+"id": "h3",
+"value": 53642,
+"paid": 53642
+}
+]
+},
+"random 49 (seed 1)": {
+"data": "833b66771356",
+"bank": 2911.19,
+"paid": 80,
+"spent": 139.04,
+"moneyIn": 3200.55,
+"holdings": [
+{
+"id": "h0",
+"value": 777,
+"paid": 0
+},
+{
+"id": "h1",
+"value": 16918.4552,
+"paid": 11509
+},
+{
+"id": "h2",
+"value": 60152,
+"paid": 60152
+}
+]
+},
+"random 50 (seed 1)": {
+"data": "217ac7fa8a3d",
+"bank": 318.5101,
+"paid": 1887.2566,
+"spent": 0,
+"moneyIn": 2240.7667,
+"holdings": []
+},
+"random 51 (seed 1)": {
+"data": "37fc8cf633dd",
+"bank": 6598.9398,
+"paid": 254.7502,
+"spent": 18.99,
+"moneyIn": 7004.09,
+"holdings": [
+{
+"id": "h0",
+"value": 15390,
+"paid": 15390
+}
+]
+},
+"random 52 (seed 1)": {
+"data": "993bcdf4ac14",
+"bank": -1054.95,
+"paid": 900,
+"spent": 167.34,
+"moneyIn": 250,
+"holdings": []
+},
+"random 53 (seed 1)": {
+"data": "7235a17ab155",
+"bank": -78.25,
+"paid": 0,
+"spent": 78.25,
+"moneyIn": 0,
+"holdings": [
+{
+"id": "h0",
+"value": 74921.0458,
+"paid": 69997
+},
+{
+"id": "h1",
+"value": 38503.5548,
+"paid": 35384
+},
+{
+"id": "h2",
+"value": 5570.2517,
+"paid": 4000
+}
+]
+},
+"random 54 (seed 1)": {
+"data": "da6d4974eac0",
+"bank": 3567.6149,
+"paid": 0.4149,
+"spent": 0,
+"moneyIn": 3568.0298,
+"holdings": [
+{
+"id": "h0",
+"value": 16720.0275,
+"paid": 14490
+},
+{
+"id": "h1",
+"value": 35322.8924,
+"paid": 26858
+},
+{
+"id": "h2",
+"value": 7540.706,
+"paid": 5562
+}
+]
+},
+"random 55 (seed 1)": {
+"data": "95353137bb87",
+"bank": 1749.119,
+"paid": 1320.641,
+"spent": 45.04,
+"moneyIn": 3160.55,
+"holdings": [
+{
+"id": "h0",
+"value": 49949.9623,
+"paid": 20625
+}
+]
+},
+"random 56 (seed 1)": {
+"data": "c2ee437203a8",
+"bank": 6895.2912,
+"paid": 0,
+"spent": 166.54,
+"moneyIn": 7064.6312,
+"holdings": [
+{
+"id": "h0",
+"value": 20014.031,
+"paid": 12205
+},
+{
+"id": "h1",
+"value": 50182.6721,
+"paid": 45694
+},
+{
+"id": "h2",
+"value": 1834.7553,
+"paid": 1768
+}
+]
+},
+"random 57 (seed 1)": {
+"data": "253a833ce221",
+"bank": 2803.7001,
+"paid": 962.6749,
+"spent": 0,
+"moneyIn": 3766.375,
+"holdings": [
+{
+"id": "h0",
+"value": 9301.6886,
+"paid": 5093
+},
+{
+"id": "h1",
+"value": 13025,
+"paid": 13025
+},
+{
+"id": "h2",
+"value": 64457.0087,
+"paid": 60915
+},
+{
+"id": "h3",
+"value": 70444.7007,
+"paid": 70178
+}
+]
+},
+"random 58 (seed 1)": {
+"data": "05d8b4bed95b",
+"bank": 1581.5487,
+"paid": 130.7113,
+"spent": 88.74,
+"moneyIn": 1806.1,
+"holdings": [
+{
+"id": "h0",
+"value": 34642.3304,
+"paid": 24007
+}
+]
+},
+"random 59 (seed 1)": {
+"data": "c4396b0e112a",
+"bank": 5562.4712,
+"paid": 1344.9229,
+"spent": 23.06,
+"moneyIn": 6946.2542,
+"holdings": [
+{
+"id": "h0",
+"value": 86461.8579,
+"paid": 85424
+},
+{
+"id": "h1",
+"value": 777,
+"paid": 6561
+},
+{
+"id": "h2",
+"value": 36800,
+"paid": 36800
+},
+{
+"id": "h3",
+"value": 60660.3752,
+"paid": 58857
+}
+]
+},
+"random 60 (seed 1)": {
+"data": "599f057430cd",
+"bank": 1864.5545,
+"paid": 1704.0288,
+"spent": 52.29,
+"moneyIn": 3620.8733,
+"holdings": [
+{
+"id": "h0",
+"value": 201525.4046,
+"paid": 17572
+},
+{
+"id": "h1",
+"value": 60907,
+"paid": 60907
+},
+{
+"id": "h2",
+"value": 138621.834,
+"paid": 21977
+},
+{
+"id": "h3",
+"value": 62566.5355,
+"paid": 59300
+}
+]
+},
+"random 61 (seed 1)": {
+"data": "297fe2afc2b7",
+"bank": -1334.06,
+"paid": 2257,
+"spent": 135.34,
+"moneyIn": 1334.1,
+"holdings": [
+{
+"id": "h0",
+"value": 3043.1125,
+"paid": 2750
+},
+{
+"id": "h1",
+"value": 17565.3045,
+"paid": 7248
+},
+{
+"id": "h2",
+"value": 29779,
+"paid": 29779
+},
+{
+"id": "h3",
+"value": 49792,
+"paid": 49792
+},
+{
+"id": "h4",
+"value": 4278.9168,
+"paid": 984
+}
+]
+},
+"random 62 (seed 1)": {
+"data": "0f99845fa2db",
+"bank": 5035.5144,
+"paid": 678.2489,
+"spent": 211.72,
+"moneyIn": 5973.6633,
+"holdings": [
+{
+"id": "h0",
+"value": 777,
+"paid": 15109
+},
+{
+"id": "h1",
+"value": 55676,
+"paid": 55676
+},
+{
+"id": "h2",
+"value": 0,
+"paid": 0
+}
+]
+},
+"random 63 (seed 1)": {
+"data": "aaa21e385be0",
+"bank": 3687.3792,
+"paid": 0,
+"spent": 79.43,
+"moneyIn": 3845.2792,
+"holdings": []
+},
+"random 64 (seed 1)": {
+"data": "8ab7b628a268",
+"bank": 1388.68,
+"paid": 0,
+"spent": 108.05,
+"moneyIn": 1546.1,
+"holdings": [
+{
+"id": "h0",
+"value": 55723.3248,
+"paid": 7823
+}
+]
+},
+"random 65 (seed 1)": {
+"data": "fe441a7b4638",
+"bank": 1337.4058,
+"paid": 0,
+"spent": 0,
+"moneyIn": 1337.4058,
+"holdings": [
+{
+"id": "h0",
+"value": 46504.6534,
+"paid": 42708
+}
+]
+},
+"random 66 (seed 1)": {
+"data": "86db1112a12e",
+"bank": 1071.5483,
+"paid": 266.8417,
+"spent": 0,
+"moneyIn": 1373.3,
+"holdings": [
+{
+"id": "h0",
+"value": 32062.4432,
+"paid": 24395
+},
+{
+"id": "h1",
+"value": 44521,
+"paid": 44521
+},
+{
+"id": "h2",
+"value": 23164.5084,
+"paid": 16849
+}
+]
+},
+"random 67 (seed 1)": {
+"data": "60ed80ef7e9e",
+"bank": 2626.1686,
+"paid": 336.7714,
+"spent": 197.61,
+"moneyIn": 3160.55,
+"holdings": [
+{
+"id": "h0",
+"value": 35951.3394,
+"paid": 35130
+}
+]
+},
+"random 68 (seed 1)": {
+"data": "0fe30e205ff2",
+"bank": 5456.7083,
+"paid": 426,
+"spent": 0,
+"moneyIn": 5919.7083,
+"holdings": []
+},
+"random 69 (seed 1)": {
+"data": "cb59c42531cd",
+"bank": 2860.03,
+"paid": 337,
+"spent": 5.52,
+"moneyIn": 3202.55,
+"holdings": [
+{
+"id": "h0",
+"value": 81304.5005,
+"paid": 13260
+}
+]
+},
+"random 70 (seed 1)": {
+"data": "cb9971e43543",
+"bank": 7353.8012,
+"paid": 103,
+"spent": 20.83,
+"moneyIn": 7409.6312,
+"holdings": [
+{
+"id": "h0",
+"value": 0,
+"paid": 0
+},
+{
+"id": "h1",
+"value": 685538.9596,
+"paid": 9743
+},
+{
+"id": "h2",
+"value": 67176.5441,
+"paid": 16536
+}
+]
+},
+"random 71 (seed 1)": {
+"data": "6aa7ae7d1682",
+"bank": 2957.37,
+"paid": 360,
+"spent": 133.18,
+"moneyIn": 3450.55,
+"holdings": [
+{
+"id": "h0",
+"value": 63774.9105,
+"paid": 60675
+},
+{
+"id": "h1",
+"value": 0,
+"paid": 0
+},
+{
+"id": "h2",
+"value": 20186.1151,
+"paid": 16285
+},
+{
+"id": "h3",
+"value": 23460.7518,
+"paid": 22576
+},
+{
+"id": "h4",
+"value": 32587.3111,
+"paid": 27822
+}
+]
+},
+"random 72 (seed 1)": {
+"data": "d4f7d0696442",
+"bank": 1131.12,
+"paid": 80,
+"spent": 50.8,
+"moneyIn": 1334.1,
+"holdings": [
+{
+"id": "h0",
+"value": 288398.5417,
+"paid": 27142
+},
+{
+"id": "h1",
+"value": 3873.104,
+"paid": 11042
+}
+]
+},
+"random 73 (seed 1)": {
+"data": "8f0859fd2431",
+"bank": 1088.7458,
+"paid": 474,
+"spent": 19.12,
+"moneyIn": 1709.6058,
+"holdings": [
+{
+"id": "h0",
+"value": 17725.6002,
+"paid": 16306
+},
+{
+"id": "h1",
+"value": 90675.8932,
+"paid": 87411
+}
+]
+},
+"random 74 (seed 1)": {
+"data": "2a3785a1ffbe",
+"bank": 2366.375,
+"paid": 1400,
+"spent": 0,
+"moneyIn": 3766.375,
+"holdings": [
+{
+"id": "h0",
+"value": 27229.2144,
+"paid": 9298
+},
+{
+"id": "h1",
+"value": 22782.8986,
+"paid": 9252
+}
+]
+},
+"random 75 (seed 1)": {
+"data": "d422a37b16e8",
+"bank": -281,
+"paid": 0,
+"spent": 207.41,
+"moneyIn": 0,
+"holdings": [
+{
+"id": "h0",
+"value": 17919.4209,
+"paid": 12618
+},
+{
+"id": "h1",
+"value": 6589.0865,
+"paid": 5000
+},
+{
+"id": "h2",
+"value": 67029,
+"paid": 67029
+},
+{
+"id": "h3",
+"value": 165411.818,
+"paid": 9753
+},
+{
+"id": "h4",
+"value": 38313.5333,
+"paid": 30665
+}
+]
+},
+"random 76 (seed 1)": {
+"data": "85fcff930b88",
+"bank": 6959.46,
+"paid": 0,
+"spent": 44.63,
+"moneyIn": 7004.09,
+"holdings": []
+},
+"random 77 (seed 1)": {
+"data": "0b6fa828b3f6",
+"bank": 3322.02,
+"paid": 80,
+"spent": 48.53,
+"moneyIn": 3450.55,
+"holdings": []
+},
+"random 78 (seed 1)": {
+"data": "1b4db6321d71",
+"bank": 3435.55,
+"paid": 0,
+"spent": 0,
+"moneyIn": 3435.55,
+"holdings": [
+{
+"id": "h0",
+"value": 48042.9225,
+"paid": 6915
+},
+{
+"id": "h1",
+"value": 11817.8094,
+"paid": 7341
+}
+]
+},
+"random 79 (seed 1)": {
+"data": "9a66fac89498",
+"bank": 3285.2722,
+"paid": 680.1778,
+"spent": 0,
+"moneyIn": 3876.45,
+"holdings": []
+}
+}

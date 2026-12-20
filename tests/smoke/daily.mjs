@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Daily loop in a real browser against the PRODUCTION build: Today card, balance / still to pay / match your bank,
-// yearly bills, reminders file, and the balance compared with legacy.html on the same data. Clock frozen at Sat 19 Dec 2026.
+// yearly bills, reminders file. Clock frozen at Sat 19 Dec 2026.
 // Prereq: `npm run build`. Usage: node tests/smoke/daily.mjs   (DIST= another build folder, SHOTS= save screenshots, BROWSER=webkit|firefox)
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -52,16 +52,6 @@ try {
   assert.match(await tid('still-to-pay'), /1 bill · next: Council tax, 22 Dec.*£150/);
   assert.equal(await tid('after-bills'), '£1,665');
   assert.equal(await tid('month-end'), '£1,343'); // £510 over 19 days, 12 days to go
-
-  step = 'same balance as the legacy app';
-  const old = await open(seed);
-  await old.goto(BASE + 'legacy.html');
-  const legacy = await old.evaluate(() => { try { const b = bankParts(mKey()); return { bank: b.bank, due: billsFor(mKey()).dueUK }; } catch { return null; } });
-  const legacyText = legacy ? null : await old.locator('body').innerText();
-  if (legacy) { assert.ok(Math.abs(legacy.bank - 1815) < 0.01, 'legacy bank ' + legacy.bank); assert.ok(Math.abs(legacy.due - 150) < 0.01); }
-  else assert.match(legacyText, /£1,815/, 'legacy shows the same balance');
-  problems.length = 0; // legacy.html's own console noise is not under test
-  await old.context().close();
 
   step = 'today card';
   // £600 budget, £506 spent before today, 13 days left: £7.23 a day, £4 spent
@@ -149,7 +139,7 @@ try {
   await empty.getByText('Already use Setu?').waitFor();
   assert.equal(await empty.getByTestId('today-left').count(), 0);
   assert.deepEqual(problems, []);
-  console.log(`smoke daily: PASS (legacy comparison by ${legacy ? 'value' : 'page text'})`);
+  console.log('smoke daily: PASS');
 } catch (e) {
   console.error(`smoke daily: FAIL at step "${step}"\n`, e?.message ?? e, problems);
   process.exitCode = 1;

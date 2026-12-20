@@ -1,5 +1,5 @@
 // LAZY (prices.ts, HoldingSheet). Investments that follow a live price, and ones that grow at a fixed rate.
-// Port of the old app's hCalc, extendSIP, valueOn and refreshLinked: same fields, same figures. tests/parity.py compares them.
+// Port of the old app's hCalc, extendSIP, valueOn and refreshLinked: same fields, same figures.
 import { addDays, isoDay } from '../daily.ts';
 import type { AppState, DatedAmount, Holding, LegacyTx, PxSeries } from '../types.ts';
 

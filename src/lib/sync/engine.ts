@@ -27,7 +27,12 @@ function latest(): Shared { applying = true; try { appState.refresh(); } finally
 function apply(remote: Shared, base: Shared | null, remoteFirst = false): Shared {
   latest();   // another tab may have saved and synced just now: merging old memory would look like deletions
   const f = (s: AppState): AppState => {
-    const L = pick(s), M = remoteFirst ? mergeAll(remote, L, base) : mergeAll(L, remote, base);
+    const L = pick(s);
+    // Nothing set up here is not the same as everything deleted here: the online copy wins.
+    const bare = !!remote.profile && !L.profile && (!base || !!base.profile);
+    // Nor is an online copy that lost its set-up: an old tab of an earlier version, left at the set-up screen, uploads that.
+    const hollow = !!L.profile && !remote.profile && !!base?.profile;
+    const M = hollow ? mergeAll(L, remote, null) : bare ? mergeAll(remote, L, null) : remoteFirst ? mergeAll(remote, L, base) : mergeAll(L, remote, base);
     if (same(L, M)) return s;
     const n = structuredClone({ ...s, ...M }) as AppState;
     upgrade(n);
@@ -225,7 +230,10 @@ export async function resetPassword(j: Tokens, password: string): Promise<Signed
   if (row && !now) throw new Error('busy');
   await setSecret(ss, keys);
   if (!now) return { ready: await create(ss, null, newKey(), keys, null) };
-  if (!h) return { locked: { ss, row: now, keys } };
+  if (!h) {   // the password chosen may be the one the online copy already has
+    const got = w && await unwrapKey(w, keys.wrap), remote = got && await openRow(now, got.key).catch(() => null);
+    return remote ? { ready: { ss, row: now, key: got.key, remote } } : { locked: { ss, row: now, keys } };
+  }
   return { ready: await create(ss, now, newKey(), keys, h.remote).catch(() => ({ ss, row: now, key: h.key, remote: h.remote })) };
 }
 export const linkEmail = async (j: Tokens) => (await api.whoami(j.access_token)).email;

@@ -46,7 +46,7 @@
     'no-headers': "Setu couldn't find holding columns (such as name, ISIN or current value) in this file. Use the Setu CSV template instead.",
     'unreadable': 'This file couldn\'t be read. It may be damaged or password-protected. Open it, save it as .xlsx or CSV, and try again.',
     'xlsx-unsupported-browser': "This browser can't open Excel files. Save the statement as CSV, or use a recent version of Chrome, Edge, Firefox or Safari.",
-    'quota': "Your browser's storage for Setu is full, so nothing was imported. Download a backup, then remove old data in the full app.",
+    'quota': "Your browser's storage for Setu is full, so nothing was imported. Download a backup, then remove entries you no longer need.",
   };
   const SKIP: Record<SkipReason, string> = {
     'no-identifier': 'No name, ISIN or symbol', 'no-value': 'No current value', 'zero-units': 'Zero units (sold)',

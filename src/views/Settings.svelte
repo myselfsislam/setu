@@ -186,11 +186,8 @@
   <section class="card settings-section">
     <SecHeader title="Advanced" d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M20 12h2M2 12h2M12 20v2M12 2v2" />
     <p class="hint" style="margin-bottom:14px">
-      Goals, retirement planning and the moving checklist are still in the older version.
+      Goals, retirement planning and the moving checklist aren’t here yet. Anything you saved for them is kept.
     </p>
-    <a href="/setu/legacy.html" class="btn btn-ghost btn-sm" target="_self">
-      Open full settings →
-    </a>
     <button class="btn btn-ghost btn-sm" on:click={money('Start over', 'reset')}>Start over…</button>
   </section>
   <p class="footer-note"><a href="privacy.html">Privacy</a> · <a href="support.html">Support</a></p>
