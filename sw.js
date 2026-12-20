@@ -1,5 +1,5 @@
 /* Setu service worker: works offline, keeps the app fast. Bump VERSION on every release. */
-const VERSION = 'setu-v90-2026-12-20-same-rate';
+const VERSION = 'setu-v91-2026-12-20-sync-warning';
 // The bill reader (7 MB) is fetched the first time it's used, then kept through updates. Its folder has a number of its own.
 const READER = 'setu-reader7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2', './icons/setu-192.png', './icons/setu-512.png', './icons/apple-touch-icon.png'];

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState, fxRate, hideMoney, openSheet, viewMonth, dismissNudge } from '$lib/store';
+  import { appState, fxRate, hideMoney, openSheet, syncStatus, viewMonth, dismissNudge } from '$lib/store';
   import { takeHome, isScot, ukTime } from '$lib/finance';
   import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
   import { computeNudges } from '$lib/nudges';
@@ -92,6 +92,8 @@
   <div class="col col-main">
   <!-- Hero card -->
   <div class="hero">
+    <!-- "Not syncing…": this device may show other amounts than the rest -->
+    {#if $syncStatus.text[0] === 'N'}<button class="pay" on:click={() => openSheet('account', 'Your account')}>{$syncStatus.text}</button>{/if}
     <div class="hero-label">In your bank now</div>
 
     <div class="hero-balance" class:neg={!balPos && !$hideMoney}>
