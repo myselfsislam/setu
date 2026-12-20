@@ -1,13 +1,23 @@
+// ── Hidden amounts ── App.svelte switches this and draws the screen again, so every amount on it goes through here.
+let hidden = false;
+export const setHidden = (v: boolean): boolean => (hidden = v);
+export const DOTS = '••••';
+/** Any other figure about someone's money (a %, a number of units): dots while amounts are hidden. */
+export const priv = (text: string): string => (hidden ? DOTS : text);
+
 export function gbp(n: number): string {
+  if (hidden) return '£' + DOTS;
   const abs = Math.round(Math.abs(n));
   return (n < 0 ? '−' : '') + '£' + abs.toLocaleString('en-GB');
 }
 
 export function gbp2(n: number): string {
+  if (hidden) return '£' + DOTS;
   return '£' + (n || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function inr(n: number): string {
+  if (hidden) return '₹' + DOTS;
   const abs = Math.round(Math.abs(n));
   if (abs >= 10_000_000) return (n < 0 ? '−' : '') + '₹' + (abs / 10_000_000).toFixed(1) + 'Cr';
   if (abs >= 100_000)   return (n < 0 ? '−' : '') + '₹' + (abs / 100_000).toFixed(1) + 'L';
@@ -16,6 +26,7 @@ export function inr(n: number): string {
 
 /** Format as compact INR — ₹6.9 L */
 export function inrCompact(n: number): string {
+  if (hidden) return '₹' + DOTS;
   const abs = Math.abs(n);
   if (abs >= 10_000_000) return (n < 0 ? '−' : '') + '₹' + (abs / 10_000_000).toFixed(1) + ' Cr';
   if (abs >= 100_000)   return (n < 0 ? '−' : '') + '₹' + (abs / 100_000).toFixed(1) + ' L';

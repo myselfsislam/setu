@@ -1,6 +1,6 @@
 <script lang="ts">
   // design-system 6.7 "Where it sits". Parts come from netWorth().bySource, so they sum to the hero by construction (NW-2).
-  import { gbp, inrCompact } from '$lib/format';
+  import { gbp, inrCompact, priv } from '$lib/format';
   import type { NetWorth } from '$lib/types';
   export let nw: NetWorth;
 
@@ -9,7 +9,7 @@
     { k: 'isa', label: 'ISAs', v: nw.bySource.isa, c: 'var(--series-isa)' },
     { k: 'other', label: 'Other', v: nw.bySource.other, c: 'var(--series-other)' },
   ];
-  const pct = (v: number) => (nw.gbp > 0 ? Math.round((v / nw.gbp) * 100) : 0);
+  const pct = (v: number) => priv(String(nw.gbp > 0 ? Math.round((v / nw.gbp) * 100) : 0));
   $: aria = parts.map(p => `${p.label} ${pct(p.v)}%`).join(', ');
 </script>
 

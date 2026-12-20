@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { appState, fxMeta, fxRate, openSheet } from '$lib/store';
-  import { gbp, inrCompact } from '$lib/format';
+  import { appState, fxMeta, fxRate, hideMoney, openSheet } from '$lib/store';
+  import { gbp, inrCompact, priv } from '$lib/format';
   import { netWorth } from '$lib/wealth/networth';
   import { isIsa, isLinked } from '$lib/wealth/isa';
   import { londonToday } from '$lib/wealth/taxYear';
@@ -49,7 +49,7 @@
   function gainTxt(v: number, paid: number, money: (n: number) => string) {
     if (!(paid > 0)) return '';
     const g = v - paid;
-    return `${g >= 0 ? '+' : '−'}${money(Math.abs(g))} (${g >= 0 ? '+' : '−'}${Math.abs((g / paid) * 100).toFixed(1)}%)`;
+    return priv(`${g >= 0 ? '+' : '−'}${money(Math.abs(g))} (${g >= 0 ? '+' : '−'}${Math.abs((g / paid) * 100).toFixed(1)}%)`);
   }
   const typeOf = (h: Holding) => TYPE_LABEL[h.cty]?.[h.type] ?? 'Investment';
 
@@ -106,8 +106,8 @@
   function setPhase(i: number) { P.phase = i; P.pct = PHASES[i].slice(); save(); }
   function resetShares() { P.pct = PHASES[P.phase].slice(); save(); }
 
-  const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
-  const cr = (x: number) => (x >= 1e7 ? '₹' + (x / 1e7).toFixed(2) + 'Cr' : '₹' + (x / 1e5).toFixed(1) + 'L');
+  const fmt = (n: number) => priv(Math.round(n).toLocaleString('en-IN'));
+  const cr = (x: number) => '₹' + priv(x >= 1e7 ? (x / 1e7).toFixed(2) + 'Cr' : (x / 1e5).toFixed(1) + 'L');
 
   // Projection — India funds only; starting corpus defaults to recorded India holdings
   $: startInr = P.start != null ? P.start : inVal;
@@ -226,7 +226,7 @@
             <div class="hright">
               <div class="hval">{grp.money(h.value)}</div>
               {#if h.paid > 0}
-              <div class="hgain" class:neg={h.value < h.paid}>{gainTxt(h.value, h.paid, grp.money)}</div>
+              <div class="hgain" class:neg={h.value < h.paid && !$hideMoney}>{gainTxt(h.value, h.paid, grp.money)}</div>
               {/if}
             </div>
           </button></li>

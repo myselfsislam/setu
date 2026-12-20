@@ -12,3 +12,5 @@
 | Before every release | Run `python tests/run_all.py` (all checks must pass) | `tests/` |
 
 After any change to `index.html`, bump `VERSION` in `sw.js` so installed apps pick up the new version.
+
+The bill reader is in `node_modules` and is copied to `dist/reader7/` by `npm run build` (not available with `npm run dev`). To update it, see `scripts/copy-reader.mjs`.

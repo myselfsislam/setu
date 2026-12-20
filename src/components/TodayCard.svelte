@@ -2,6 +2,7 @@
   import { activeTab } from '$lib/store';
   import { gbp, gbp2, shortDate } from '$lib/format';
   import type { Today } from '$lib/daily';
+  import QuickAdd from './QuickAdd.svelte';
   import AddSpendSheet from './AddSpendSheet.svelte';
 
   export let T: Today;
@@ -21,6 +22,8 @@
     <h2 id="today-h">Today</h2>
     <button class="btn btn-tonal btn-sm" on:click={() => (adding = true)}>+ Add spending</button>
   </div>
+
+  <div class="quick-row"><QuickAdd /></div>
 
   {#if budget > 0}
   <p class="big" class:over data-testid="today-left">
@@ -55,6 +58,7 @@
 {#if adding}<AddSpendSheet onClose={() => (adding = false)} />{/if}
 
 <style>
+  .quick-row { margin: 10px 0 14px; }
   .today { margin: 0 12px 12px; padding: 16px 18px; }
   .head, .week-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   h2 { font-size: 15px; font-weight: 700; }

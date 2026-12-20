@@ -133,6 +133,13 @@ export async function refreshFx(): Promise<void> {
 export const sheet = writable<{ kind: SheetKind; title: string; payload: SheetPayload } | null>(null);
 export const openSheet = (kind: SheetKind, title: string, payload: SheetPayload = {}) => sheet.set({ kind, title, payload });
 
+/** Amounts hidden on every tab except Spending. Kept on this device only, never synced. */
+export const HIDE_KEY = 'setu-hide';
+const readHide = () => { try { return ls.getItem(HIDE_KEY) === '1'; } catch { return false; } };
+export const hideMoney = writable(readHide());
+export const followHide = () => hideMoney.set(readHide());
+export const toggleHide = () => hideMoney.update(v => { try { if (v) ls.removeItem(HIDE_KEY); else ls.setItem(HIDE_KEY, '1'); } catch { /* until the app is closed */ } return !v; });
+
 // Active tab
 export const activeTab = writable<Tab>('home');
 

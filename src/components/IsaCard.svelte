@@ -1,8 +1,9 @@
 <script lang="ts">
   // design-system 6.16 / 6.17, ux-strategy §7.5. Read path only (isaAllowance, isaReturn): the writers live in the lazy
   // IsaSheet. ISAs with a live price (src etf/stk) open in HoldingSheet, never in IsaSheet (ADR-005 rule 5).
-  import { gbp, longDate, signOf } from '$lib/format';
+  import { gbp, longDate, priv, signOf } from '$lib/format';
   import { isaAllowance, isaReturn, isIsa, isLinked } from '$lib/wealth/isa';
+  import { hideMoney } from '$lib/store';
   import type { Holding } from '$lib/types';
 
   export let holdings: Holding[];
@@ -22,8 +23,8 @@
   function retTxt(h: Holding): string | null {
     const r = isaReturn(h);
     if (!r) return null;
-    if (h.type === 'cashisa') return `interest ${sign(r.gain)}${gbp(Math.abs(r.gain))}`;
-    return `${sign(r.gain)}${gbp(Math.abs(r.gain))} (${sign(r.gain)}${Math.abs(r.pct).toFixed(1)}%)`;
+    if (h.type === 'cashisa') return 'interest ' + priv(sign(r.gain) + gbp(Math.abs(r.gain)));
+    return priv(`${sign(r.gain)}${gbp(Math.abs(r.gain))} (${sign(r.gain)}${Math.abs(r.pct).toFixed(1)}%)`);
   }
   const typeLabel = (h: Holding) => (h.type === 'cashisa' ? 'Cash ISA' : 'Stocks & Shares ISA');
 </script>
@@ -37,7 +38,7 @@
     <p class="left" class:near data-testid="isa-left">{gbp(a.left)} left until {longDate(a.year.end)}</p>
   {/if}
 
-  <div class="meter" role="meter" aria-valuemin="0" aria-valuemax={cap} aria-valuenow={Math.min(a.used, cap)}
+  <div class="meter" role="meter" aria-valuemin="0" aria-valuemax={cap} aria-valuenow={$hideMoney ? 0 : Math.min(a.used, cap)}
        aria-valuetext={`${gbp(a.used)} of ${gbp(cap)} used, ${gbp(a.left)} left`}>
     <span class="sns" style="width:{w(a.usedSns)}"></span>
     <span class="cash" style="width:{w(Math.max(0, Math.min(a.usedCash, cap - a.usedSns)))}"></span>
@@ -61,7 +62,7 @@
           {:else}
             <button class="row" type="button" on:click={() => onEdit(h.id, r ? undefined : 'paid')}>
               <span class="nm"><span class="t"><span class="vh">Edit </span>{h.provider || h.name || typeLabel(h)}</span>
-                <small>{typeLabel(h)}{#if h.type === 'cashisa' && typeof h.aer === 'number'} · {h.aer}% AER{/if}</small></span>
+                <small>{typeLabel(h)}{#if h.type === 'cashisa' && typeof h.aer === 'number'} · {priv(h.aer + '%')} AER{/if}</small></span>
               <span class="v">{gbp(+h.value || 0)}
                 {#if r}<small data-testid="isa-return">{r}</small>
                 {:else}<small class="none" data-testid="isa-return-none">Add total paid in to see your return</small>{/if}

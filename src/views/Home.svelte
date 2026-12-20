@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { appState, fxRate, openSheet, viewMonth, dismissNudge } from '$lib/store';
+  import { appState, fxRate, hideMoney, openSheet, viewMonth, dismissNudge } from '$lib/store';
   import { takeHome, isScot, ukTime } from '$lib/finance';
   import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
   import { computeNudges } from '$lib/nudges';
@@ -94,7 +94,7 @@
   <div class="hero">
     <div class="hero-label">In your bank now</div>
 
-    <div class="hero-balance" class:neg={!balPos}>
+    <div class="hero-balance" class:neg={!balPos && !$hideMoney}>
       <span class="balance-gbp">{gbp(B.bank)}</span>
       <span class="balance-inr">≈ {inrCompact(B.bank * $fxRate)}</span>
     </div>
@@ -216,7 +216,7 @@
   {/if}
 
   <!-- Nudge card — one at a time, dismissible -->
-  {#if activeNudge}
+  {#if activeNudge && !$hideMoney}
   <div class="nudge-wrap">
     <NudgeCard nudge={activeNudge} onDismiss={dismissNudge} />
     {#if nudges.length > 1}

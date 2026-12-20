@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { activeTab, appState, broken, openSheet, refreshFx, sheet, syncEnabled, undo } from '$lib/store';
+  import { activeTab, appState, broken, followHide, hideMoney, HIDE_KEY, openSheet, refreshFx, sheet, syncEnabled, undo } from '$lib/store';
   import { prefetchSheets, refreshWealth, startSync } from '$lib/lazy';
   import AppBar from './components/AppBar.svelte';
   import BottomNav from './components/BottomNav.svelte';
@@ -14,6 +14,7 @@
   import Toast from './components/Toast.svelte';
   import type { SheetResult, UndoToken } from '$lib/types';
   import { RESTORED_FLAG } from '$lib/backup';
+  import { setHidden } from '$lib/format';
 
   let restoredMsg = '';
 
@@ -28,6 +29,9 @@
     if (r.ok) refreshWealth();   // the list that came back may hold older prices
     toast = { message: r.ok ? 'Undone.' : r.reason === 'changed' ? "Can't undo: your data changed since." : "Couldn't undo: storage is full." };
   }
+
+  // Spending always shows its amounts. The key below draws the screen again when this changes.
+  $: hidden = setHidden($hideMoney && $activeTab !== 'spend');
 
   // Each tab keeps its own scroll position, like a native app
   const scrollPos: Record<string, number> = {};
@@ -77,6 +81,7 @@
     window.addEventListener('pageshow', e => { if (e.persisted) appState.reload(); });
     window.addEventListener('storage', e => {
       if (e.key === 'setu-v1') appState.reload();
+      if (e.key === HIDE_KEY || e.key === null) followHide();
     });
   });
 
@@ -85,10 +90,11 @@
 <svelte:boundary>
 {#snippet failed()}<Recovery />{/snippet}
 {#if broken}<Recovery />{:else}
-<div id="setu-app">
+<div id="setu-app" class:hide-money={hidden}>
   <a class="skip" href="#main" on:click={focusMain}>Skip to content</a>
   <BottomNav />
   <AppBar />
+  {#key hidden}
   {#if $activeTab === 'home'}
     <HomeView />
   {:else if $activeTab === 'spend'}
@@ -100,6 +106,7 @@
   {:else if $activeTab === 'settings'}
     <SettingsView />
   {/if}
+  {/key}
 
   {#if $sheet}<LazySheetHost {...$sheet} onClose={closeSheet} />{/if}
   {#if toast}

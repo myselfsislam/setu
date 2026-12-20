@@ -4,7 +4,7 @@ Prints PASS or FAIL per line. --write also fills in the Result column of the che
 Exit code 1 if any of the lines run fails. All data here is made up."""
 import concurrent.futures as cf, functools, http.server, json, os, re, subprocess, sys, threading
 from playwright.sync_api import sync_playwright
-import account
+import account, quick_add
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DIST = os.path.join(os.path.dirname(HERE), 'dist')
 if not os.path.exists(DIST + '/index.html'): sys.exit('Run "npm run build" first')
@@ -12,12 +12,15 @@ args = sys.argv[1:]
 out_file = args.pop(args.index('--write') + 1) if '--write' in args else None
 only = [int(a) for a in args if a.isdigit()]
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128   # the default, 5, resets connections when a first visit fetches everything at once
+
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path): return super().translate_path(path.replace('/setu/', '/', 1))
     def log_message(self, *a): pass
 
 def serve():
-    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=DIST))
+    s = Server(('127.0.0.1', 0), functools.partial(H, directory=DIST))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s, f'http://127.0.0.1:{s.server_port}/setu/'
 
@@ -271,9 +274,9 @@ def update_arrives(a):
             if not newer[0] or path not in ('', 'index.html', 'sw.js'): return super().do_GET()
             t = open(f"{DIST}/{path or 'index.html'}").read(); t = t.replace("VERSION = '", "VERSION = 'next-") if path == 'sw.js' else t.replace('</head>', '<meta name="test-version" content="next"></head>')
             self.send_response(200); self.send_header('Content-Type', 'text/javascript' if path == 'sw.js' else 'text/html'); self.end_headers(); self.wfile.write(t.encode())
-    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(C, directory=DIST)); threading.Thread(target=s.serve_forever, daemon=True).start()
+    s = Server(('127.0.0.1', 0), functools.partial(C, directory=DIST)); threading.Thread(target=s.serve_forever, daemon=True).start()
     b = a.pw.chromium.launch(args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])   # no routes here: they switch the browser's own cache off
-    pg = b.new_page(); url = f'http://127.0.0.1:{s.server_port}/setu/'; pg.goto(url); pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(800)
+    pg = b.new_page(); url = f'http://127.0.0.1:{s.server_port}/setu/'; pg.goto(url); assert pg.evaluate("Promise.race([navigator.serviceWorker.ready.then(()=>1),new Promise(f=>setTimeout(()=>f(0),15000))])"), 'offline use is not set up on the first visit'; pg.wait_for_timeout(800)
     newer[0] = True; pg.goto('about:blank'); pg.goto(url)
     assert pg.locator('meta[name=test-version]').count(), 'the old version still opens after an update'
     pg.wait_for_function("caches.keys().then(k=>k.length==1&&k[0].startsWith('next-'))", timeout=8000); s.shutdown(); s.server_close(); pg.goto('about:blank'); pg.goto(url)
@@ -295,7 +298,10 @@ def account_and_sync(a):
         with sync_playwright() as pw: b = App(pw, a.url); account.check(b, DATA, same, n); b.b.close()
     with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(7)]]
 
-LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: nothing_leaves_the_device, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: everyday_money_is_edited}
+def private(a): nothing_leaves_the_device(a); quick_add.amounts_can_be_hidden(a, same, DATA)
+def money_is_added_and_edited(a): everyday_money_is_edited(a); quick_add.spending_by_voice_or_picture(a, same, DATA)
+
+LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: private, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: money_is_added_and_edited}
 def run(n):
     srv, url = serve()
     try:

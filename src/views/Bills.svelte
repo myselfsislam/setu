@@ -2,7 +2,7 @@
   import { appState, fxRate, viewMonth, activeTab } from '$lib/store';
   import { billsFor, commitments, monthKey, needsMonth, skippedFor, togglePaid, type Bill } from '$lib/daily';
   import { today } from '$lib/clock';
-  import { gbp2, inrCompact, shortDate } from '$lib/format';
+  import { gbp2, inrCompact, priv, shortDate } from '$lib/format';
   import SumRow from '../components/SumRow.svelte';
   import { loadReminders } from '$lib/lazy';
 
@@ -97,7 +97,7 @@
         <div class="bill-right">
           <div class="bill-amt">
             {#if b.cur === 'inr'}
-            <b>₹{b.amt.toLocaleString('en-IN')}</b>
+            <b>₹{priv(b.amt.toLocaleString('en-IN'))}</b>
             <small>{gbp2(b.amtGBP)}</small>
             {:else}
             <b>{gbp2(b.amtGBP)}</b>

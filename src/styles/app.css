@@ -39,6 +39,14 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 #setu-app .month-pill button:active { background: var(--press); }
 #setu-app .month-pill button:disabled { color: var(--faint); opacity: .5; }
 #setu-app .month-pill svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+#setu-app .bar-end { display: flex; align-items: center; gap: 4px; }
+#setu-app .eye { width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); border-radius: 12px; }
+#setu-app .eye:active { background: var(--press); }
+#setu-app .eye svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Amounts hidden: text is replaced with dots in lib/format.ts. This covers what isn't text: typed amounts (shown while you
+   are in the field) and bars whose length gives the amounts away. */
+#setu-app.hide-money main input[inputmode='decimal']:not(:focus) { -webkit-text-security: disc; }
+#setu-app.hide-money main :is(.progress-seg, .bar > *, .meter > *, .week .col > *, .week .line) { visibility: hidden; }
 #setu-app .page-header { padding: 0; }
 #setu-app .save-toast {
   position: fixed; z-index: 95; right: var(--gutter); top: calc(env(safe-area-inset-top, 0px) + 18px);

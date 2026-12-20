@@ -3,7 +3,7 @@
   import { takeHome, isScot, indiaItemsOf } from '$lib/finance';
   import { scaleBudgets } from '$lib/categories';
   import { hasLoan, LOAN_NAMES, loansOf } from '$lib/loans';
-  import { gbp } from '$lib/format';
+  import { gbp, gbp2, priv } from '$lib/format';
   import { payDay } from '$lib/daily';
   import { today } from '$lib/clock';
   import type { AppState, MoneyForm, Profile, UKItem } from '$lib/types';
@@ -68,7 +68,7 @@
   function itemsOf(p: Partial<Profile>, _?: AppState): UKItem[] {
     return p.ukItems?.length ? p.ukItems : p.bills! > 0 ? [{ id: 'bills', name: 'Bills', amt: +p.bills!, day: 1, from: '', every: 1 }] : [];
   }
-  const inrF = (n: unknown) => '₹' + (+n! || 0).toLocaleString('en-IN');
+  const inrF = (n: unknown) => '₹' + priv((+n! || 0).toLocaleString('en-IN'));
   const money = (title: string, form: MoneyForm, id?: string) => () => openSheet('money', title, { form, id });
   $: inItems = indiaItemsOf(p0() as Profile).filter(x => $appState && +x.amt > 0);
   $: loans = [
@@ -127,7 +127,7 @@
     <SecHeader title="UK bills" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M10 3h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 12h6M9 16h4" />
 
     <ItemList empty="No bills yet — add council tax, utilities, subscriptions…" add="Add a bill" onAdd={money('Add a bill', 'bill')}
-      rows={ukItems.map(x => ({ name: x.name, amt: '£' + (+x.amt).toFixed(2), freq: x.every === 3 ? '/qtr' : x.every === 6 ? '/6mo' : x.every === 12 ? '/yr' : '/mo', open: money('Edit bill', 'bill', x.id) }))} />
+      rows={ukItems.map(x => ({ name: x.name, amt: gbp2(+x.amt), freq: x.every === 3 ? '/qtr' : x.every === 6 ? '/6mo' : x.every === 12 ? '/yr' : '/mo', open: money('Edit bill', 'bill', x.id) }))} />
   </section>
 
   <!-- ======= SPENDING BUDGET ======= -->

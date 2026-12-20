@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --config vite.config.ts",
-    "build": "vite build --config vite.config.ts && cp -r icons fonts manifest.webmanifest logo.png og.png sw.js news.json guides privacy.html support.html dist/",
+    "build": "vite build --config vite.config.ts && cp -r icons fonts manifest.webmanifest logo.png og.png sw.js news.json guides privacy.html support.html dist/ && node scripts/copy-reader.mjs",
     "preview": "vite preview --config vite.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "check:baseline": "node scripts/check-baseline.mjs",
@@ -32,12 +32,14 @@
   "homepage": "https://github.com/myselfsislam/setu#readme",
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tesseract.js-data/eng": "1.0.0",
     "@types/jsdom": "30.0.0",
     "@types/node": "24.19.5",
     "jsdom": "29.1.1",
     "playwright-core": "1.66.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
+    "tesseract.js": "7.0.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.1"
   },

@@ -249,7 +249,7 @@ export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'quota'
 
 // ── Lazy sheets (ADR-006, Q12) ──
 export type DeployProbe = 'new' | 'same' | 'unknown';
-export type SheetKind = 'isa' | 'import' | 'money' | 'holding' | 'account';
+export type SheetKind = 'isa' | 'import' | 'money' | 'holding' | 'account' | 'quick';
 /** Syncing, in a word (sync/engine.ts). again = sign in again, gone = the online copy was deleted. */
 export interface SyncStatus { st: 'off' | 'ok' | 'busy' | 'offline' | 'retry' | 'again' | 'gone' | 'locked' | 'storage' | 'wrong' | 'moved' | 'reused'; text: string }
 export type MoneyForm = 'bill' | 'india' | 'loan' | 'debt' | 'income' | 'budgets' | 'export' | 'reset';

@@ -1,7 +1,8 @@
 <script lang="ts">
   // design-system §5 / 6.8 / 6.9, ux-strategy §7.3. One <table> DOM at every width; container width reveals columns.
-  import { gbp, inrCompact, longDate, signOf } from '$lib/format';
+  import { gbp, inrCompact, longDate, priv, signOf } from '$lib/format';
   import { AC_LABEL } from '$lib/wealth/holdings';
+  import { hideMoney } from '$lib/store';
   import type { AssetClass, Holding } from '$lib/types';
 
   export let holdings: Holding[];
@@ -25,7 +26,7 @@
   const isOpen = (ac: string, o: Record<string, boolean>, d: boolean) => o[ac] ?? d;
   const pct = (h: Holding) => (+h.paid > 0 ? ((+h.value - +h.paid) / +h.paid) * 100 : null);
   const sign = signOf;
-  const unitsTxt = (h: Holding) => (h.units ? `${(+h.units).toLocaleString('en-IN')} ${h.ac === 'in_mf' ? 'units' : 'shares'}` : '');
+  const unitsTxt = (h: Holding) => (h.units ? `${priv((+h.units).toLocaleString('en-IN'))} ${h.ac === 'in_mf' ? 'units' : 'shares'}` : '');
 </script>
 
 <section class="card sec" aria-labelledby="ind-title">
@@ -58,10 +59,10 @@
               <tr hidden={!o}>
                 <th scope="row" title={h.name}><span class="n">{h.name}</span>{#if unitsTxt(h)}<small class="u">{unitsTxt(h)}</small>{/if}</th>
                 <td class="c-inv">{inrCompact(+h.paid || 0)}</td>
-                <td class="c-units">{h.units ? (+h.units).toLocaleString('en-IN') : ''}</td>
-                <td title={'₹' + Math.round(+h.value || 0).toLocaleString('en-IN')}>{inrCompact(+h.value || 0)}</td>
-                <td class:pos={p !== null && p >= 0} class:neg={p !== null && p < 0}>
-                  {#if p !== null}<span class="amt">{sign(p)}{inrCompact(Math.abs(+h.value - +h.paid))} </span>{sign(p)}{Math.abs(p).toFixed(1)}%{/if}
+                <td class="c-units">{h.units ? priv((+h.units).toLocaleString('en-IN')) : ''}</td>
+                <td title={'₹' + priv(Math.round(+h.value || 0).toLocaleString('en-IN'))}>{inrCompact(+h.value || 0)}</td>
+                <td class:pos={p !== null && p >= 0 && !$hideMoney} class:neg={p !== null && p < 0 && !$hideMoney}>
+                  {#if p !== null}<span class="amt">{priv(sign(p) + inrCompact(Math.abs(+h.value - +h.paid)))} </span>{priv(sign(p) + Math.abs(p).toFixed(1) + '%')}{/if}
                 </td>
               </tr>
             {/each}

@@ -1,5 +1,7 @@
 /* Setu service worker: works offline, keeps the app fast. Bump VERSION on every release. */
-const VERSION = 'setu-v88-2026-12-20-one-app';
+const VERSION = 'setu-v89-2026-12-20-quick-add';
+// The bill reader (7 MB) is fetched the first time it's used, then kept through updates. Its folder has a number of its own.
+const READER = 'setu-reader7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2', './icons/setu-192.png', './icons/setu-512.png', './icons/apple-touch-icon.png'];
 
 // Pages may be reused for 10 minutes by the browser (GitHub Pages says so). Always ask if there is a newer one.
@@ -15,7 +17,7 @@ self.addEventListener('install', e => {
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== READER).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
@@ -38,6 +40,10 @@ self.addEventListener('fetch', e => {
     const key = isApp ? './index.html' : url.pathname;
     e.respondWith(fetch(req, NEWEST).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(key, copy)); } return r; })
       .catch(() => caches.match(key).then(hit => hit || caches.match('./index.html'))));
+    return;
+  }
+  if (url.pathname.includes('/reader7/')) {
+    e.respondWith(caches.open(READER).then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()).catch(() => {}); return r; }))));
     return;
   }
   // Fonts, icons and other files: cached copy first, refreshed in the background.

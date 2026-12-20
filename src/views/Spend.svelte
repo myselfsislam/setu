@@ -5,6 +5,7 @@
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
   import { cats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
   import SumRow from '../components/SumRow.svelte';
+  import QuickAdd from '../components/QuickAdd.svelte';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
   import type { MoneyForm, SpendItem } from '$lib/types';
 
@@ -128,6 +129,8 @@
       <div class="bbar-invest" style="width:{investPct}%"></div>
     </div>
   </div>
+
+  <div class="tools"><QuickAdd /></div>
 
   <div class="tools">
     {#each TOOLS as [label, title, form]}<button class="btn btn-tonal btn-sm" on:click={() => openSheet('money', title, { form, month: vm })}>{label}</button>{/each}
