@@ -111,13 +111,17 @@ const startFx = pickGbpInr(savedFx(), todayIso());
 export const fxMeta = writable<FxMeta>(startFx);
 export const fxRate = writable<number>(startFx.rate || DEFAULT_GBP_INR);
 
+let fxAt = 0;
+/** On opening, and on coming back after 10 minutes: an app left open kept an old rate, so two devices showed different balances. */
 export async function refreshFx(): Promise<void> {
+  if (document.hidden || Date.now() - fxAt < 6e5) return;
   try {
     const r = await fetch('https://api.frankfurter.dev/v1/latest?base=GBP&symbols=INR');
     if (!r.ok) return;
     const j = await r.json() as { rates: { INR: number }; date?: string };
     const rate = j.rates.INR;
     if (fxSane('gbpInr', rate)) {
+      fxAt = Date.now();
       const at = todayIso(), date = typeof j.date === 'string' ? j.date : at;
       fxRate.set(rate);
       fxMeta.set({ rate, at: date, source: 'live' });

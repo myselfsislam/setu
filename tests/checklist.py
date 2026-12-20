@@ -298,10 +298,19 @@ def account_and_sync(a):
         with sync_playwright() as pw: b = App(pw, a.url); account.check(b, DATA, same, n); b.b.close()
     with cf.ThreadPoolExecutor(4) as ex: [f.result() for f in [ex.submit(part, n) for n in range(7)]]
 
+def rate_is_kept_fresh(a):
+    """The balance uses the £/₹ rate, so an app left open must not keep an old one: two devices would show different balances."""
+    pg = a.open(); rate = [121.4]; asked = []; bal = lambda: pg.locator('.balance-gbp').inner_text()
+    pg.context.route('**/api.frankfurter.dev/**', lambda r: (asked.append(1), r.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*'}, content_type='application/json', body=json.dumps({'rates': {'INR': rate[0]}, 'date': '2026-12-15'}))))
+    back = lambda at: (pg.clock.set_fixed_time(at), pg.evaluate("()=>{document.dispatchEvent(new Event('visibilitychange'))}"), pg.wait_for_timeout(400))
+    pg.reload(); pg.wait_for_timeout(400); first = bal(); rate[0] = 90; back('2026-12-15T10:05:00'); same((bal(), len(asked)), (first, 1), 'after 5 minutes')
+    back('2026-12-15T10:20:00'); left_open = bal(); pg.reload(); pg.wait_for_timeout(400); assert left_open != first, 'the balance still uses the old rate'; same(left_open, bal(), 'left open, against opened again'); pg.context.close()
+
+def balance_matches(a): home_balance_matches_bills(a); rate_is_kept_fresh(a)
 def private(a): nothing_leaves_the_device(a); quick_add.amounts_can_be_hidden(a, same, DATA)
 def money_is_added_and_edited(a): everyday_money_is_edited(a); quick_add.spending_by_voice_or_picture(a, same, DATA)
 
-LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: home_balance_matches_bills, 5: fits_every_screen, 6: private, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: money_is_added_and_edited}
+LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: balance_matches, 5: fits_every_screen, 6: private, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: money_is_added_and_edited}
 def run(n):
     srv, url = serve()
     try:

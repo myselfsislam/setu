@@ -64,6 +64,7 @@
   onMount(() => {
     // Pull latest FX rate in background; use cached if same day
     refreshFx();
+    document.addEventListener('visibilitychange', refreshFx);
     prefetchSheets();
     if (!broken && syncEnabled()) startSync();
     readLink();
