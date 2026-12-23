@@ -4,7 +4,7 @@
   import { scaleBudgets } from '$lib/categories';
   import { hasLoan, LOAN_NAMES, loansOf } from '$lib/loans';
   import { gbp, gbp2, priv } from '$lib/format';
-  import { payDay } from '$lib/daily';
+  import { monthKey, payDay } from '$lib/daily';
   import { today } from '$lib/clock';
   import type { AppState, MoneyForm, Profile, UKItem } from '$lib/types';
   import Field from '../components/Field.svelte';
@@ -59,6 +59,9 @@
       if (on('everyday')) scaleBudgets(s, p.everyday!);
       if (changed('inBalance')) { p.inBalance = n(F.inBalance); p.inBalAt = $today; }
       if (all) { p.ukItems = []; p.bills = 0; }
+      // A rent already ticked as paid this month takes the new amount, as repriceTicks() does for bills
+      const paid = s.pay?.[monthKey(s, $today)]?.rent;
+      if (paid?.amt && on('rent')) paid.amt = p.rent;
       shown = { ...F };
     });
     saved();

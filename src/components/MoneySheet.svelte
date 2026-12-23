@@ -8,7 +8,7 @@
   import { gbp, gbp2, mLabel, shortDate } from '$lib/format';
   import { deleteAll, download, savedText, saveFile } from '$lib/backup';
   import { LOAN_NAMES, loansOf } from '$lib/loans';
-  import { billFrom, billsOf, creditsIn, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan,
+  import { billFrom, billsOf, creditsIn, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan, repriceTicks,
            saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv, uid, usualPayDay } from '$lib/moneyEdit';
   import Field from './Field.svelte';
   import type { AppState, Credit, SheetPayload, SheetResult, UKDebt, UKItem } from '$lib/types';
@@ -21,7 +21,7 @@
   /** Saves on top of the latest data. On failure the form stays open with what was typed. */
   function commit(fn: (s: AppState) => AppState, message: string | null): boolean {
     err = '';
-    if (!appState.tryUpdate(fn).ok) { err = 'Couldn’t save: storage on this device is full or blocked. Nothing has changed.'; return false; }
+    if (!appState.tryUpdate(s => repriceTicks(fn(s), s.profile, $today)).ok) { err = 'Couldn’t save: storage on this device is full or blocked. Nothing has changed.'; return false; }
     if (message !== null) onClose({ message });
     return true;
   }

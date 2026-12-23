@@ -1,6 +1,6 @@
 // LAZY (MoneySheet only). Edits to everyday money. Each takes the latest saved state and returns a new one.
 // Field names and side effects match the old app's forms, because both apps use the same data.
-import { addDays, monthKey, periodRange, shiftKey } from './daily.ts';
+import { addDays, commitments, monthKey, periodRange, shiftKey } from './daily.ts';
 import { hasLoan, LOAN_NAMES, loansOf, type Loan } from './loans.ts';
 import type { AppState, Credit, IndiaItem, MonthData, Profile, UKDebt, UKItem } from './types.ts';
 
@@ -18,6 +18,20 @@ function withProfile(s: AppState, fn: (p: Profile) => void): AppState {
   return { ...s, profile: p };
 }
 const put = <T extends { id: string }>(L: T[], x: T) => (L.some(y => y.id === x.id) ? L.map(y => (y.id === x.id ? x : y)) : [...L, x]);
+
+/** After an edit: a tick keeps the amount that was paid, so where an amount is new or has changed since `old`, ticks from this
+ *  month on take it. Earlier months keep what was really paid. Settings does the same for rent. */
+export function repriceTicks(s: AppState, old: Profile | null | undefined, today: string): AppState {
+  if (!s.profile || !s.pay) return s;
+  const was = new Map(commitments(old ?? {} as Profile).map(c => [c.key, c.amt])), now = monthKey(s, today);
+  const changed = commitments(s.profile).filter(c => was.get(c.key) !== c.amt);
+  const pay = { ...s.pay } as unknown as Record<string, Record<string, { st: string; amt?: number }>>;
+  for (const key of Object.keys(pay)) if (key >= now) for (const c of changed) {
+    const t = pay[key]?.[c.key];
+    if (t?.st === 'paid' && t.amt != null) pay[key] = { ...pay[key], [c.key]: { ...t, amt: c.amt } };
+  }
+  return { ...s, pay: pay as unknown as AppState['pay'] };
+}
 
 // ── UK bills ──
 export const billsOf = (p: Partial<Profile> | null | undefined): UKItem[] =>

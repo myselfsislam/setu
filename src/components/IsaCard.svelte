@@ -12,25 +12,25 @@
   export let onEdit: (id: string, focus?: 'paid') => void;
   export let onLive: (h: Holding) => void;
 
-  const sign = signOf;
-
   $: a = isaAllowance(holdings, today);
   $: isas = holdings.filter(isIsa).sort((x, y) => (+y.value || 0) - (+x.value || 0));
   $: cap = a.rules.overall;
+  $: label = a.year.label.replace('-', '–');
   $: w = (n: number) => `${Math.min(100, cap > 0 ? (n / cap) * 100 : 0)}%`;
   $: near = a.over === 0 && cap > 0 && a.used / cap >= 0.9;
 
   function retTxt(h: Holding): string | null {
     const r = isaReturn(h);
     if (!r) return null;
-    if (h.type === 'cashisa') return 'interest ' + priv(sign(r.gain) + gbp(Math.abs(r.gain)));
-    return priv(`${sign(r.gain)}${gbp(Math.abs(r.gain))} (${sign(r.gain)}${Math.abs(r.pct).toFixed(1)}%)`);
+    const s = signOf(r.gain), g = s + gbp(Math.abs(r.gain));
+    return h.type === 'cashisa' ? 'interest ' + priv(g) : priv(`${g} (${s}${Math.abs(r.pct).toFixed(1)}%)`);
   }
   const typeLabel = (h: Holding) => (h.type === 'cashisa' ? 'Cash ISA' : 'Stocks & Shares ISA');
+  const nameOf = (h: Holding) => h.provider || h.name || typeLabel(h);
 </script>
 
 <section class="card sec" aria-labelledby="isa-title">
-  <h2 class="sec-title" id="isa-title">ISA allowance {a.year.label.replace('-', '–')}</h2>
+  <h2 class="sec-title" id="isa-title">ISA allowance {label}</h2>
 
   {#if a.over > 0}
     <p class="left over" data-testid="isa-over">⚠ {gbp(a.over)} over this year's {gbp(cap)} allowance. Your ISA provider can help you correct it.</p>
@@ -43,9 +43,9 @@
     <span class="sns" style="width:{w(a.usedSns)}"></span>
     <span class="cash" style="width:{w(Math.max(0, Math.min(a.usedCash, cap - a.usedSns)))}"></span>
   </div>
-  <p class="legend"><span data-testid="isa-used">{gbp(a.used)}</span> used · S&amp;S {gbp(a.usedSns)} · Cash {gbp(a.usedCash)}</p>
+  <p class="legend"><span data-testid="isa-used">{gbp(a.used)}</span> used · S&amp;S {gbp(a.usedSns)} · Cash {gbp(a.usedCash)}<br>Payments count, not balances. Open an ISA to add one.</p>
   {#if !a.rules.confirmed}
-    <p class="note">ISA rules for {a.year.label.replace('-', '–')} aren't confirmed yet, so Setu is using {gbp(cap)}.</p>
+    <p class="note">ISA rules for {label} aren't confirmed yet, so Setu is using {gbp(cap)}.</p>
   {/if}
 
   {#if isas.length}
@@ -55,13 +55,13 @@
         <li>
           {#if isLinked(h)}
             <button class="row" type="button" on:click={() => onLive(h)}>
-              <span class="nm"><span class="t">{h.provider || h.name || typeLabel(h)}</span><small>{typeLabel(h)} · live price</small></span>
+              <span class="nm"><span class="t">{nameOf(h)}</span><small>{typeLabel(h)} · live price</small></span>
               <span class="v">{gbp(+h.value || 0)}{#if r}<small data-testid="isa-return">{r}</small>{/if}</span>
               <span class="chev" aria-hidden="true">›</span>
             </button>
           {:else}
             <button class="row" type="button" on:click={() => onEdit(h.id, r ? undefined : 'paid')}>
-              <span class="nm"><span class="t"><span class="vh">Edit </span>{h.provider || h.name || typeLabel(h)}</span>
+              <span class="nm"><span class="t"><span class="vh">Edit </span>{nameOf(h)}</span>
                 <small>{typeLabel(h)}{#if h.type === 'cashisa' && typeof h.aer === 'number'} · {priv(h.aer + '%')} AER{/if}</small></span>
               <span class="v">{gbp(+h.value || 0)}
                 {#if r}<small data-testid="isa-return">{r}</small>

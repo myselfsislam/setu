@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balance, commitments, monthKey } from '../../src/lib/daily.ts';
-import { billFrom, creditsIn, freeLoans, indiaOf, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
+import { balance, billsFor, commitments, monthKey } from '../../src/lib/daily.ts';
+import { billFrom, creditsIn, freeLoans, indiaOf, removeBill, removeLoan, repriceTicks, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
 import { loansOf } from '../../src/lib/loans.ts';
 import { upgrade } from '../../src/lib/upgrade.ts';
 import { scaleBudgets } from '../../src/lib/categories.ts';
@@ -62,6 +62,26 @@ test('bills: the yearly total is spread, and the start only moves when the month
   assert.equal(billFrom(a, car, 12, 3, '2027-04'), '2027-04');
   assert.equal(billFrom(a, car, 1, 3, ''), '');
   assert.deepEqual(due(removeBill(a, 'bills')), { 'uk:c': 600 });
+});
+
+const uk = (id: string, amt: number, day: number) => ({ id, name: id, amt, day, every: 1 as const, from: '' });
+test('changing a bill already ticked as paid shows the new amount this month; earlier months and other ticks stay', () => {
+  const pay = { '2026-11': { 'uk:elec': { st: 'paid', amt: 54 } }, '2026-12': { 'uk:elec': { st: 'paid', amt: 54 }, 'uk:gas': { st: 'paid', amt: 28 }, rent: { st: 'unpaid' } } } as unknown as AppState['pay'];
+  const s = st({ rent: 1000, ukItems: [uk('elec', 54, 5), uk('gas', 30, 5)] }, { pay });
+  const edited = { ...s, profile: { ...s.profile!, rent: 1100, ukItems: [uk('elec', 37, 5), uk('gas', 30, 5)] } };
+  const amts = (x: AppState, k: string) => Object.fromEntries(billsFor(x, k, 125, T).map(b => [b.name, b.amtGBP]));
+  const a = repriceTicks(edited, s.profile, T);
+  assert.deepEqual(amts(a, '2026-12'), { elec: 37, gas: 28, Rent: 1100 });
+  assert.equal(amts(a, '2026-11').elec, 54);
+  assert.equal(billsFor(a, '2026-12', 125, T).find(b => b.key === 'rent')!.paid, false);
+  // Pay day 25: on 19 December the month is still November's
+  const p = { ...edited, profile: { ...edited.profile, payday: 25 } };
+  assert.equal(amts(repriceTicks(p, s.profile, T), '2026-11').elec, 37);
+  assert.equal(repriceTicks({ ...edited, pay: undefined }, s.profile, T).pay, undefined);
+  // A loan removed and added again uses the same key, so its old tick must not bring the old amount back
+  const loan = st({ debts: { car: { emi: 9000, bal: 1 } } } as Profile, { pay: { '2026-12': { 'debt:car': { st: 'paid', amt: 9000 } } } as unknown as AppState['pay'] });
+  const gone = repriceTicks(removeLoan(loan, 'car'), loan.profile, T), back = repriceTicks(saveLoan(gone, 'car', { bal: 1, emi: 7000 }), gone.profile, T);
+  assert.equal(billsFor(back, '2026-12', 125, T)[0].amt, 7000);
 });
 
 test('real salary: replaces the estimate, an early date starts the month, a far one is ignored, empty goes back', () => {

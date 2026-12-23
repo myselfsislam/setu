@@ -116,6 +116,50 @@ try {
   await page.clock.runFor(15 * 3600_000);
   assert.match(await tid('today-spent'), /^£0.00 spent today/);
 
+  step = 'editing a bill already ticked as paid';
+  const elec = await open({ ...seed, profile: { ...seed.profile, ukItems: [{ id: 'el', name: 'Electricity', amt: 54, day: 5, every: 1, from: '' }] },
+    pay: { '2026-11': { 'uk:el': { st: 'paid', amt: 54 } }, '2026-12': { rent: { st: 'paid', amt: 1000 } } } });
+  await elec.goto(BASE);
+  const go = n => elec.getByRole('tab', { name: n }).click(), row = n => elec.locator('.bill-row', { hasText: n }).locator('.bill-amt b').textContent();
+  await go('Bills');
+  await elec.getByRole('button', { name: 'Mark as unpaid: Electricity' }).click();
+  await elec.getByRole('button', { name: 'Mark as paid: Electricity' }).click();
+  await go('Settings');
+  await elec.getByRole('button', { name: /Electricity/ }).click();
+  await elec.getByRole('dialog').locator('input[type=number]').first().fill('37');
+  await elec.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await go('Bills');
+  assert.equal(await row('Electricity'), '£37.00');
+  await go('Settings');
+  await elec.getByLabel('Monthly rent').fill('1100');
+  await elec.getByLabel('Monthly rent').blur();
+  await go('Bills');
+  assert.equal(await row('Rent'), '£1,100.00');
+  await elec.reload();
+  await go('Bills');
+  assert.equal(await row('Electricity'), '£37.00');
+  await elec.getByRole('button', { name: 'Previous month' }).click();
+  assert.equal(await row('Electricity'), '£54.00'); // what was really paid in November
+
+  step = 'ISA balances with no payments listed';
+  const plum = (id, type, value) => ({ id, name: 'Plum', provider: 'Plum', cty: 'uk', type, value, paid: 0, hist: [['2026-12-01', value]], contrib: [], isaXfer: [] });
+  const isa = await open({ ...seed, holdings: [plum('c', 'cashisa', 390), plum('s', 'isa', 200)] }), it = id => isa.getByTestId(id);
+  await isa.setViewportSize({ width: 320, height: 800 });
+  await isa.goto(BASE);
+  await isa.getByRole('tab', { name: 'Wealth' }).click();
+  assert.match(await it('isa-left').textContent(), /^£20,000 left/);
+  assert.ok(await isa.getByText('Payments count, not balances.').isVisible());
+  assert.ok(await isa.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Wealth scrolls sideways at 320px');
+  await shot('isa-320', isa);
+  await isa.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).click();
+  await it('isa-new-amt').fill('390');
+  await it('isa-also-add').uncheck();
+  await it('isa-add-pay').click();
+  await it('isa-save').click();
+  await isa.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.match(await it('isa-left').textContent(), /^£19,610 left/);
+  assert.match(await isa.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).textContent(), /£390/);
+
   step = 'past months, flagged bills, empty device, widths, dark';
   await page.getByRole('button', { name: 'Previous month' }).click();
   assert.equal(await page.getByTestId('today-left').count(), 0);
