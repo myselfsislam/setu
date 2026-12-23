@@ -76,6 +76,20 @@ function digits(words: string): string {
 
 // ── Said or typed ──
 const PREP = 'on|for|at|in|from|to|and|then|plus|yesterday|today';
+/** What the browser heard, piece by piece. Some phones send each piece again with more words: those replace the earlier one. */
+export function joinHeard(pieces: string[]): string {
+  const out: string[] = [];
+  for (const p of pieces.map(x => x.trim()).filter(Boolean)) {
+    const last = out[out.length - 1];
+    if (last && (p + ' ').toLowerCase().startsWith(last.toLowerCase() + ' ')) out[out.length - 1] = p; else out.push(p);
+  }
+  return out.join(' ');
+}
+/** Browsers often write spoken "pounds" as the weight: "12.5 lb in Tesco". It is money unless that part has a price too,
+ *  or another part has one and this reads like goods: "£12 at Tesco and 2 lb potatoes". */
+const PRICED = /[£₹$€]|\b(?:pounds?|quid|pence|rupees?|dollars?|euros?)\b/i;
+const lbIsMoney = (t: string) => t.split(/(,\s|;|\band\b|\bthen\b|\bplus\b)/i)
+  .map(c => (PRICED.test(c) ? c : c.replace(PRICED.test(t) ? /(\d) ?lbs?\b\.?(?=\s*$| (?:on|for|at|in|\d|\u0001))/gi : /(\d) ?lbs?\b\.?/gi, '$1 pounds'))).join('');
 /** Every amount as £12.50, ₹500 or $20, however it was said. */
 function markAmounts(t: string): string {
   return t.replace(/(\d),(?=\d{2,3}\b)/g, '$1')
@@ -92,7 +106,7 @@ const AMT = /([£₹$€])(\d+(?:\.\d+)?)/g;
 const CUR: Record<string, Cur> = { '£': 'gbp', '₹': 'inr', $: 'other', '€': 'other' };
 /** A number said without a currency. `must`: nothing else in the sentence has one, so one of these is the amount. */
 function markBare(c: string, must: boolean): string {
-  const num = '(?<![\\d.:£])(\\d+(?:[.:]\\d{2})?)(?![\\d.:%]|\\s*(?:am|pm)\\b)';
+  const num = '(?<![\\d.:£])(\\d+(?:\\.\\d{1,2}|:\\d{2})?)(?![\\d.:%]|\\s*(?:am|pm)\\b)';
   const put = (re: RegExp) => { const m = re.exec(c); return m && c.slice(0, m.index) + '£' + m[1].replace(':', '.') + c.slice(m.index + m[1].length); };
   const c2 = c.replace(new RegExp(`(?<![\\d.])(\\d{1,3}) (\\d{2})(?= (?:${PREP})\\b|\\s*$)`), '$1.$2');   // "12 50 on lunch"
   if (c2 !== c) return markBare(c2, must);
@@ -116,7 +130,7 @@ export function parseSpeech(said: string, today: string, cats: Cat[], past: Spen
     dates.push(day(m, today) ?? today);
     t = `${t.slice(0, m.index)} \u0001${String.fromCharCode(0xe000 + dates.length - 1)}\u0002 ${t.slice(m.index + m[0].length)}`;
   }
-  t = markAmounts(t.replace(/\s+/g, ' ').trim());
+  t = markAmounts(lbIsMoney(t.replace(/\s+/g, ' ').trim()));
 
   const must = !t.match(AMT);
   // Clauses, each with the word that joined it to the one before

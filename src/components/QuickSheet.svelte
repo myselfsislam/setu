@@ -7,7 +7,7 @@
   import { gbp2, shortDate } from '$lib/format';
   import { addDays } from '$lib/daily';
   import { uid } from '$lib/moneyEdit';
-  import { alreadyThere, parseBill, parseSpeech, type Draft } from '$lib/quickAdd';
+  import { alreadyThere, joinHeard, parseBill, parseSpeech, type Draft } from '$lib/quickAdd';
   import { NotAPicture, readPicture } from '$lib/ocr';
   import type { SheetPayload, SheetResult, SpendItem } from '$lib/types';
 
@@ -29,37 +29,65 @@
   const drop = (id: string) => (rows = rows.filter(r => r.id !== id));
 
   // ── Voice ── the browser turns speech into text. Where it can do that on the device, Setu asks it to.
-  type Rec = EventTarget & { lang: string; interimResults: boolean; processLocally?: boolean; start(): void; stop(): void; abort(): void;
+  type Rec = EventTarget & { lang: string; interimResults: boolean; continuous: boolean; processLocally?: boolean; start(): void; stop(): void; abort(): void;
     onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null };
   type RecClass = { new (): Rec; available?: (o: { langs: string[]; processLocally: boolean }) => Promise<string> };
   const W = window as unknown as { SpeechRecognition?: RecClass; webkitSpeechRecognition?: RecClass; Capacitor?: unknown };
   const Speech = W.Capacitor ? undefined : W.SpeechRecognition ?? W.webkitSpeechRecognition;   // the phone apps have no microphone permission
-  const OK_KEY = 'setu-voice-ok', lang = /^en\b/i.test(navigator.language) ? navigator.language : 'en-GB';
-  let rec: Rec | null = null, listening = $state(false), gone = false;
-  async function listen() {
+  const OK_KEY = 'setu-voice-ok', lang = /^en-(?!US)/i.test(navigator.language) ? navigator.language : 'en-GB';   // amounts are in pounds, which US English hears as a weight
+  const QUIET = 4000;   // this long without a new word means you've finished
+  let rec: Rec | null = null, listening = $state(false), gone = false, finish: (() => void) | null = null;
+  /** `auto`: opened without pressing the button. Some browsers refuse that, which isn't an error: the button is there. */
+  async function listen(auto = false) {
     if (!Speech || listening) return;
     err = ''; listening = true; status = 'Starting…';
     try { localStorage.setItem(OK_KEY, '1'); } catch { /* asked again next time */ }
     // "Say more" adds to the rows already here, with any changes made to them
-    kept = rows.map(r => r.id); text = ''; let heard = '', failed = '';
+    kept = rows.map(r => r.id); text = ''; let before = '', heard = '', failed = '', fresh = false, stopping = false, quiet = 0, stuck = 0;
     const r = new Speech(); rec = r;
     r.lang = lang; r.interimResults = true;
-    try { if (await Speech.available?.({ langs: [lang], processLocally: true }) === 'available') r.processLocally = true; } catch { /* older browser */ }
-    if (gone || rec !== r) return;
+    r.continuous = !/android/i.test(navigator.userAgent);   // Android repeats itself in this mode; there, listening starts again after each phrase
+    const done = () => {
+      clearTimeout(quiet); clearTimeout(stuck);
+      if (rec !== r) return;
+      rec = null; finish = null; listening = false; status = '';
+      if (heard) understand();
+      else if (failed === 'not-allowed' && auto) { try { localStorage.removeItem(OK_KEY); } catch { /* nothing kept */ } }
+      else if (failed === 'not-allowed') err = 'Setu can’t use the microphone. Allow it in your browser’s settings for this site, or type below.';
+      else if (failed === 'service-not-allowed' || failed === 'language-not-supported') err = 'Voice isn’t available in this browser. Type below, or use the microphone on your keyboard.';
+      else if (failed === 'network') err = 'Your browser needs a connection to understand speech. Type below instead.';
+      else if (failed === 'audio-capture') err = 'No microphone was found. Type below instead.';
+      else if (failed !== 'aborted' || stopping) err = 'Nothing was heard. Try again, or type below.';
+    };
+    finish = () => {
+      if (stopping) return;
+      stopping = true; status = 'Finishing…';
+      stuck = window.setTimeout(() => { done(); try { r.abort(); } catch { /* already over */ } }, 2000);   // some browsers never say they've stopped
+      try { r.stop(); } catch { done(); }
+    };
+    const begin = () => {
+      fresh = false;
+      try { r.start(); status = 'Listening… say what you spent'; } catch { if (!heard) failed = 'start'; done(); if (!heard) err = 'Couldn’t start listening. Try again, or type below.'; }
+    };
     r.onresult = e => {
-      text = heard = Array.from(e.results, x => x[0].transcript.trim()).join(' ').trim();
+      if (rec !== r) return;
+      const now = joinHeard(Array.from(e.results, x => x[0].transcript));
+      if (!now) return;
+      fresh = true; text = heard = `${before} ${now}`.trim();
+      clearTimeout(quiet); if (!stopping) quiet = window.setTimeout(() => finish?.(), QUIET);
     };
     r.onerror = e => { failed = e.error; };
     r.onend = () => {
       if (rec !== r) return;
-      rec = null; listening = false; status = '';
-      if (heard) understand();
-      else if (failed === 'not-allowed' || failed === 'service-not-allowed') err = 'Setu can’t use the microphone. Allow it in your browser’s settings for this site, or type below.';
-      else if (failed === 'network') err = 'Your browser needs a connection to understand speech. Type below instead.';
-      else if (failed === 'audio-capture') err = 'No microphone was found. Type below instead.';
-      else if (failed !== 'aborted') err = 'Nothing was heard. Try again, or type below.';
+      if (failed === 'language-not-supported' && r.processLocally && !stopping) { failed = ''; r.processLocally = false; begin(); return; }
+      if (fresh && !failed && !stopping) { before = heard; begin(); return; }   // the browser stopped at a pause; you may not have finished
+      done();
     };
-    try { r.start(); status = 'Listening… say what you spent'; } catch { rec = null; listening = false; status = ''; err = 'Couldn’t start listening. Try again, or type below.'; }
+    try {
+      const can = await Promise.race([Speech.available?.({ langs: [lang], processLocally: true }), new Promise<string>(ok => setTimeout(ok, 1000, ''))]);
+      if (can === 'available') r.processLocally = true;
+    } catch { /* older browser */ }
+    if (!gone && rec === r && !stopping) begin();
   }
   function understand() { err = ''; rows = [...rows.filter(r => kept.includes(r.id)), ...parseSpeech(text, $today, C, $appState.items).map(toRow)]; }
 
@@ -84,7 +112,7 @@
 
   onMount(() => {
     if (file) { picUrl = URL.createObjectURL(file); read(); }
-    else { let ok = false; try { ok = localStorage.getItem(OK_KEY) === '1'; } catch { /* ask */ } if (ok) listen(); }
+    else { let ok = false; try { ok = localStorage.getItem(OK_KEY) === '1'; } catch { /* ask */ } if (ok) listen(true); }
   });
   onDestroy(() => { gone = true; ctl.abort(); const r = rec; rec = null; try { r?.abort(); } catch { /* already over */ } if (picUrl) URL.revokeObjectURL(picUrl); });
 
@@ -110,7 +138,7 @@
       <p class="hint" role="status">{status || (err ? '' : 'Check these against the bill.')} {#if reading || !err}<span>The picture stays on this device and isn’t saved.</span>{/if}</p></div>
   {:else}
     {#if Speech}
-    <button type="button" class="mic" class:on={listening} onclick={() => (listening ? rec?.stop() : listen())}>
+    <button type="button" class="mic" class:on={listening} onclick={() => (listening ? finish?.() : listen())}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       {listening ? 'Done' : rows.length ? 'Say more' : 'Start talking'}</button>
     {/if}

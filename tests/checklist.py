@@ -308,7 +308,7 @@ def rate_is_kept_fresh(a):
 
 def balance_matches(a): home_balance_matches_bills(a); rate_is_kept_fresh(a)
 def private(a): nothing_leaves_the_device(a); quick_add.amounts_can_be_hidden(a, same, DATA)
-def money_is_added_and_edited(a): everyday_money_is_edited(a); quick_add.spending_by_voice_or_picture(a, same, DATA)
+def money_is_added_and_edited(a): everyday_money_is_edited(a); quick_add.voice_keeps_up(a, same, DATA); quick_add.spending_by_voice_or_picture(a, same, DATA)
 
 LINES = {1: data_is_kept_and_opens_offline, 2: data_is_recoverable, 3: take_home_pay, 4: balance_matches, 5: fits_every_screen, 6: private, 7: new_user_can_set_up, 8: bills_by_month, 9: account_and_sync, 10: money_is_added_and_edited}
 def run(n):

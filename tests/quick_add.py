@@ -10,6 +10,23 @@ def until(pg, js):   # wait_for_function needs eval, which the app's security po
         pg.wait_for_timeout(50)
     raise AssertionError('never happened: ' + js)
 
+def voice_keeps_up(a, same, data):
+    """What real browsers do: stop at a pause, write pounds as lb, never say they stopped, refuse the microphone."""
+    pg = a.open(data, w=390, h=844); pg.set_default_timeout(15000); d = pg.get_by_role('dialog'); press = lambda n: d.get_by_role('button', name=n, exact=True).click()
+    amounts = lambda: [x.input_value() for x in d.get_by_label('Amount in pounds', exact=True).all()]
+    def start(): pg.get_by_role('button', name='Say it').click()
+    pg.evaluate(f'()=>{{{VOICE}}}'); start(); press('Start talking'); until(pg, '__r[0]&&__r[0].on')
+    pg.evaluate("()=>{__r[0].on=0;__r[0].say('12.5 lb in Tesco')}"); until(pg, '__r[0].on'); same(d.get_by_role('button', name='Done', exact=True).count(), 1, 'still listening after a pause')
+    pg.evaluate("__r[0].say('and 3 lb on the bus')"); press('Done'); d.get_by_role('button', name='Add 2').wait_for(); same(amounts(), ['12.50', '3.00'], 'both sides of a pause')
+    press('Say more'); until(pg, '__r[1]&&__r[1].on'); pg.evaluate("__r[1].say('lunch 8 pounds')"); d.get_by_role('button', name='Add 3').wait_for()   # finishes by itself
+    pg.evaluate("SpeechRecognition.prototype.stop=()=>{}"); press('Say more'); until(pg, '__r[2]&&__r[2].on'); pg.evaluate("__r[2].onresult({results:[[{transcript:'tea'}],[{transcript:'tea 2 pounds'}]]})")
+    press('Done'); d.get_by_role('button', name='Add 4').wait_for(); same(amounts()[3], '2.00', 'a browser that never says it stopped'); assert pg.evaluate('__r[2].gone'), 'the microphone stays on'
+    press('Cancel'); d.wait_for(state='detached')
+    pg.evaluate("SpeechRecognition.prototype.start=function(){setTimeout(()=>{this.onerror({error:'not-allowed'});this.onend()})}"); start(); d.get_by_role('button', name='Start talking').wait_for(); pg.wait_for_timeout(300)
+    same(d.get_by_role('alert').count(), 0, 'an error before the button is pressed'); press('Start talking'); d.get_by_text('can’t use the microphone').wait_for(); press('Cancel'); d.wait_for(state='detached')
+    pg.evaluate("()=>{SpeechRecognition.available=async()=>'available';SpeechRecognition.prototype.start=function(){if(this.processLocally)setTimeout(()=>{this.onerror({error:'language-not-supported'});this.onend()});else this.on=1}}"); start(); until(pg, '__r.at(-1).on')
+    same(a.state(pg)['items'], data['items'], 'saved without Add'); same(a.errors, [], 'errors'); pg.context.close()
+
 BILL = """<body style="margin:0;background:#fff"><div style="width:340px;padding:24px;font:16px monospace"><center><b style="font-size:26px">TESCO</b><br>Express</center>
 <table width=100%>{}</table><p>18/11/2026 18:42</p></div>"""
 ROWS = [('Milk 2L', '1.65'), ('Bread', '2.35'), ('Subtotal', '4.00'), ('Savings', '-0.50'), ('TOTAL', '£3.50'), ('CASH', '£10.00'), ('CHANGE', '£6.50')]

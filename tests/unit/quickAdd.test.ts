@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alreadyThere, categoryOf, parseBill, parseSpeech } from '../../src/lib/quickAdd.ts';
+import { alreadyThere, categoryOf, joinHeard, parseBill, parseSpeech } from '../../src/lib/quickAdd.ts';
 
 const T = '2026-12-19';   // a Saturday
 const C = [['groceries', 'Groceries'], ['transport', 'Transport'], ['eating', 'Eating out'], ['shopping', 'Shopping'], ['other', 'Other']].map(([k, label]) => ({ k, label }));
@@ -29,6 +29,24 @@ test('one thing, however the amount is said', () => {
   is('a pound fifty on sweets', [1.5, 'Sweets', 'other', '12-19']);
   is('H and M 40 pounds', [40, 'H&M', 'shopping', '12-19']);
   is('$20 at the airport', [20, 'Airport', 'other', '12-19', 'other']);
+});
+test('pounds that the browser writes as a weight, as Chrome really does', () => {
+  is('12.5 lb in Tesco', [12.5, 'Tesco', 'groceries', '12-19']);
+  is('I spent 12.5 lb at Tesco and 3 lbs on the bus yesterday', [12.5, 'Tesco', 'groceries', '12-18'], [3, 'Bus', 'transport', '12-18']);
+  is('3 lb 50 on coffee', [3.5, 'Coffee', 'eating', '12-19']);
+  is('12 lb at Tesco and £3 on the bus', [12, 'Tesco', 'groceries', '12-19'], [3, 'Bus', 'transport', '12-19']);
+  is('£4 for 2 lb of apples', [4, '2 lb of apples', 'other', '12-19']);
+  is('2 lb of apples for 4 pounds', [4, '2 lb of apples', 'other', '12-19']);
+  is('£12 at Tesco and 2 lb potatoes', [12, 'Tesco and 2 lb potatoes', 'groceries', '12-19']);
+  is('£12 at Tesco and lunch 8 lb yesterday', [12, 'Tesco', 'groceries', '12-18'], [8, 'Lunch', 'eating', '12-18']);
+  is('12.5 in Tesco', [12.5, 'Tesco', 'groceries', '12-19']);
+  is('lunch 8.5', [8.5, 'Lunch', 'eating', '12-19']);
+});
+test('pieces of speech: repeats replace, new words add', () => {
+  assert.equal(joinHeard(['12', '12 pounds', '12 pounds at Tesco']), '12 pounds at Tesco');
+  assert.equal(joinHeard(['£12 at Tesco', ' and £3 on the bus', '']), '£12 at Tesco and £3 on the bus');
+  assert.equal(joinHeard(['1', '12 pounds']), '1 12 pounds');
+  assert.equal(joinHeard([]), '');
 });
 test('several things in one go', () => {
   is('12 pounds at Tesco and 3 pounds 50 on coffee', [12, 'Tesco', 'groceries', '12-19'], [3.5, 'Coffee', 'eating', '12-19']);
