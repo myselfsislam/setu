@@ -2,13 +2,13 @@
   // LAZY chunk (ADR-006). One form per payload.form: bill, India payment, loan, UK debt, money in, budgets, export, start over.
   import { appState, fxRate, syncEnabled } from '$lib/store';
   import { today } from '$lib/clock';
-  import { monthKey, periodRange, shiftKey } from '$lib/daily';
+  import { monthKey, periodRange, repriceTicks, shiftKey } from '$lib/daily';
   import { cats } from '$lib/categories';
   import { isScot, takeHome } from '$lib/finance';
   import { gbp, gbp2, mLabel, shortDate } from '$lib/format';
   import { deleteAll, download, savedText, saveFile } from '$lib/backup';
   import { LOAN_NAMES, loansOf } from '$lib/loans';
-  import { billFrom, billsOf, creditsIn, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan, repriceTicks,
+  import { billFrom, billsOf, creditsIn, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan,
            saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv, uid, usualPayDay } from '$lib/moneyEdit';
   import Field from './Field.svelte';
   import type { AppState, Credit, SheetPayload, SheetResult, UKDebt, UKItem } from '$lib/types';

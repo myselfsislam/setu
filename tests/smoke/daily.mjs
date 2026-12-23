@@ -140,6 +140,7 @@ try {
   assert.equal(await row('Electricity'), '£37.00');
   await elec.getByRole('button', { name: 'Previous month' }).click();
   assert.equal(await row('Electricity'), '£54.00'); // what was really paid in November
+  assert.equal(await row('Rent'), '£1,000.00');      // never ticked by hand, and still the old rent
 
   step = 'ISA balances with no payments listed';
   const plum = (id, type, value) => ({ id, name: 'Plum', provider: 'Plum', cty: 'uk', type, value, paid: 0, hist: [['2026-12-01', value]], contrib: [], isaXfer: [] });
@@ -148,7 +149,7 @@ try {
   await isa.goto(BASE);
   await isa.getByRole('tab', { name: 'Wealth' }).click();
   assert.match(await it('isa-left').textContent(), /^£20,000 left/);
-  assert.ok(await isa.getByText('Payments count, not balances.').isVisible());
+  assert.ok(await isa.getByText('Open an ISA to list what you paid in.').isVisible());
   assert.ok(await isa.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Wealth scrolls sideways at 320px');
   await shot('isa-320', isa);
   await isa.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).click();
@@ -159,6 +160,14 @@ try {
   await isa.getByRole('dialog').waitFor({ state: 'detached' });
   assert.match(await it('isa-left').textContent(), /^£19,610 left/);
   assert.match(await isa.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).textContent(), /£390/);
+
+  // Moved to the UK this tax year: the balances can only have been paid in since, so they count
+  const newcomer = await open({ ...seed, profile: { ...seed.profile, moved: '2026-07-26' }, holdings: [plum('c', 'cashisa', 390), plum('s', 'isa', 200)] });
+  await newcomer.goto(BASE);
+  await newcomer.getByRole('tab', { name: 'Wealth' }).click();
+  assert.match(await newcomer.getByTestId('isa-left').textContent(), /^£19,410 left/);
+  await newcomer.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).click();
+  assert.match(await newcomer.getByRole('dialog').textContent(), /This leaves £19,410 of your/);
 
   step = 'past months, flagged bills, empty device, widths, dark';
   await page.getByRole('button', { name: 'Previous month' }).click();

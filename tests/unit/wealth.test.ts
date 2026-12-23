@@ -195,3 +195,13 @@ test('NW-3 F1 total = ukVal + inVal/fx exactly (formula unchanged from main Weal
   assert.deepEqual(normalise(junk).map(h => [h.cty, h.value, h.paid]), [['uk', 100, 0]]);
   assert.equal(netWorth(junk, 0).fx, 1);
 });
+
+test('moved to the UK this tax year: an ISA with nothing listed counts its balance; listing a payment or transfer replaces it', () => {
+  const h = (o: Partial<Holding>) => ({ id: 'x', name: 'P', cty: 'uk', type: 'cashisa', value: 390, paid: 0, hist: [], ...o }) as Holding;
+  const used = (H: Holding[], moved?: string) => isaAllowance(H, '2026-12-23', moved).used, both = [h({}), h({ id: 'y', type: 'isa', value: 200, contrib: [] })];
+  assert.equal(used(both, '2026-07-26'), 590);
+  assert.deepEqual([used(both), used(both, ''), used(both, '2025-01-10'), used(both, '2026-04-05')], [0, 0, 0, 0], 'the money may be from an earlier year');
+  assert.equal(used([h({ contrib: [['2026-12-01', 100]] })], '2026-07-26'), 100);
+  assert.equal(used([h({ isaXfer: [['2026-12-01', 390]] })], '2026-07-26'), 0);
+  assert.equal(isaAllowance(both, '2027-04-06', '2026-07-26').used, 0, 'the next tax year starts at nothing');
+});

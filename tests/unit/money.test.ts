@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balance, billsFor, commitments, monthKey } from '../../src/lib/daily.ts';
-import { billFrom, creditsIn, freeLoans, indiaOf, removeBill, removeLoan, repriceTicks, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
+import { balance, billsFor, commitments, monthKey, repriceTicks } from '../../src/lib/daily.ts';
+import { billFrom, creditsIn, freeLoans, indiaOf, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
 import { loansOf } from '../../src/lib/loans.ts';
 import { upgrade } from '../../src/lib/upgrade.ts';
 import { scaleBudgets } from '../../src/lib/categories.ts';
@@ -77,11 +77,30 @@ test('changing a bill already ticked as paid shows the new amount this month; ea
   // Pay day 25: on 19 December the month is still November's
   const p = { ...edited, profile: { ...edited.profile, payday: 25 } };
   assert.equal(amts(repriceTicks(p, s.profile, T), '2026-11').elec, 37);
-  assert.equal(repriceTicks({ ...edited, pay: undefined }, s.profile, T).pay, undefined);
+  assert.deepEqual(repriceTicks({ ...edited, pay: undefined }, s.profile, T).pay, {}, 'no ticks and no earlier months: nothing written');
   // A loan removed and added again uses the same key, so its old tick must not bring the old amount back
   const loan = st({ debts: { car: { emi: 9000, bal: 1 } } } as Profile, { pay: { '2026-12': { 'debt:car': { st: 'paid', amt: 9000 } } } as unknown as AppState['pay'] });
   const gone = repriceTicks(removeLoan(loan, 'car'), loan.profile, T), back = repriceTicks(saveLoan(gone, 'car', { bal: 1, emi: 7000 }), gone.profile, T);
   assert.equal(billsFor(back, '2026-12', 125, T)[0].amt, 7000);
+});
+
+test('a price change counts from the month it is made: earlier months keep the old amount, even if never ticked by hand', () => {
+  const at = (s: AppState, k: string, t: string) => billsFor(s, k, 125, t).map(b => b.amtGBP);
+  const change = (s: AppState, amt: number, day: string) => repriceTicks(freeze(saveBill(s, uk('elec', amt, 5))), s.profile, day);
+  let s = st({ ukItems: [uk('elec', 54, 5)] }, { startDate: '2026-10-03' });
+  s = change(s, 37.34, '2026-12-23');
+  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-01'].map(k => at(s, k, '2026-12-23')[0]), [54, 54, 37.34, 37.34]);
+  s = change(s, 61.5, '2027-02-10');   // the tariff goes up
+  const all = ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'];
+  assert.deepEqual(all.map(k => at(s, k, '2027-03-20')[0]), [54, 54, 37.34, 37.34, 61.5, 61.5]);
+  s = change(change(s, 99, '2027-02-11'), 61.5, '2027-02-12');   // a typing mistake, put right
+  assert.deepEqual(all.map(k => at(s, k, '2027-03-20')[0]), [54, 54, 37.34, 37.34, 61.5, 61.5]);
+  assert.equal(change(s, 61.5, '2027-03-01').pay, s.pay, 'nothing changed, nothing written');
+  // A bill marked unpaid stays unpaid; a yearly bill is only written into the months it is taken
+  const u = st({ ukItems: [uk('elec', 54, 5)] }, { startDate: '2026-11-01', pay: { '2026-11': { 'uk:elec': { st: 'unpaid' } } } as unknown as AppState['pay'] });
+  assert.equal(billsFor(change(u, 40, T), '2026-11', 125, T)[0].paid, false);
+  const y = st({ ukItems: [{ id: 'tv', name: 'tv', amt: 170, day: 5, every: 12, from: '2026-10' }] }, { startDate: '2026-09-01' });
+  assert.deepEqual(repriceTicks(saveBill(y, { ...y.profile!.ukItems![0], amt: 180 }), y.profile, T).pay, { '2026-10': { 'uk:tv': { st: 'paid', amt: 170 } } });
 });
 
 test('real salary: replaces the estimate, an early date starts the month, a far one is ignored, empty goes back', () => {

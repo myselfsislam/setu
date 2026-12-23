@@ -14,14 +14,15 @@ const inYear = (d: string, ty: TaxYear) => d >= ty.start && d <= ty.end;
 const sumIn = (L: readonly DatedAmount[] | undefined, ty: TaxYear) =>
   (Array.isArray(L) ? L : []).reduce((t, c) => t + (Array.isArray(c) && inYear(String(c[0]), ty) ? +c[1] || 0 : 0), 0);
 
-/** used = contrib tuples + legacy tx purchases dated inside the tax year (both ends bounded). isaXfer never counts. */
-export function isaAllowance(holdings: readonly Holding[], today: string): IsaAllowance {
+/** used = contrib tuples + legacy tx purchases dated inside the tax year (both ends bounded). isaXfer never counts.
+ *  `moved`: the day they moved to the UK. If that's in this tax year, an ISA with nothing listed must have been paid in since, so its balance counts. */
+export function isaAllowance(holdings: readonly Holding[], today: string, moved = ''): IsaAllowance {
   const year = taxYearOf(today), rules = rulesFor(year.label);
   let usedCash = 0, usedSns = 0;
   for (const h of holdings) {
     if (!h || !isIsa(h)) continue;
-    const tx = Array.isArray(h.tx) ? h.tx : [];
-    const u = sumIn(h.contrib, year) + tx.reduce((t, x) => t + (x && typeof x.d === 'string' && inYear(x.d, year) ? +x.amt || 0 : 0), 0);
+    const tx = Array.isArray(h.tx) ? h.tx : [], listed = h.contrib?.length || h.isaXfer?.length || tx.length;
+    const u = listed ? sumIn(h.contrib, year) + sumIn(tx.map(x => [x?.d, x?.amt]), year) : inYear(moved, year) ? +h.value || 0 : 0;
     if (h.type === 'cashisa') usedCash += u; else usedSns += u;
   }
   const used = usedCash + usedSns;

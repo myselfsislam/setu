@@ -63,7 +63,7 @@
   }
   const live = $derived(preview());
   const ret = $derived(live ? isaReturn(live) : null);
-  const after = $derived(isaAllowance(live ? [...holdingsNow().filter(h => h.id !== (base?.id ?? '')), live] : holdingsNow(), today));
+  const after = $derived(isaAllowance(live ? [...holdingsNow().filter(h => h.id !== (base?.id ?? '')), live] : holdingsNow(), today, $appState.profile?.moved));
   const listed = $derived(live ? [...(live.contrib ?? []), ...(live.isaXfer ?? [])].reduce((t, c) => t + (+c[1] || 0), 0) : 0);
 
   // ── Edit actions: one pure writer per action, on the draft ──

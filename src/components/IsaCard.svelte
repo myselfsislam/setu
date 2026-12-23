@@ -3,7 +3,7 @@
   // IsaSheet. ISAs with a live price (src etf/stk) open in HoldingSheet, never in IsaSheet (ADR-005 rule 5).
   import { gbp, longDate, priv, signOf } from '$lib/format';
   import { isaAllowance, isaReturn, isIsa, isLinked } from '$lib/wealth/isa';
-  import { hideMoney } from '$lib/store';
+  import { appState, hideMoney } from '$lib/store';
   import type { Holding } from '$lib/types';
 
   export let holdings: Holding[];
@@ -12,7 +12,7 @@
   export let onEdit: (id: string, focus?: 'paid') => void;
   export let onLive: (h: Holding) => void;
 
-  $: a = isaAllowance(holdings, today);
+  $: a = isaAllowance(holdings, today, $appState.profile?.moved);
   $: isas = holdings.filter(isIsa).sort((x, y) => (+y.value || 0) - (+x.value || 0));
   $: cap = a.rules.overall;
   $: label = a.year.label.replace('-', '–');
@@ -26,7 +26,6 @@
     return h.type === 'cashisa' ? 'interest ' + priv(g) : priv(`${g} (${s}${Math.abs(r.pct).toFixed(1)}%)`);
   }
   const typeLabel = (h: Holding) => (h.type === 'cashisa' ? 'Cash ISA' : 'Stocks & Shares ISA');
-  const nameOf = (h: Holding) => h.provider || h.name || typeLabel(h);
 </script>
 
 <section class="card sec" aria-labelledby="isa-title">
@@ -43,7 +42,7 @@
     <span class="sns" style="width:{w(a.usedSns)}"></span>
     <span class="cash" style="width:{w(Math.max(0, Math.min(a.usedCash, cap - a.usedSns)))}"></span>
   </div>
-  <p class="legend"><span data-testid="isa-used">{gbp(a.used)}</span> used · S&amp;S {gbp(a.usedSns)} · Cash {gbp(a.usedCash)}<br>Payments count, not balances. Open an ISA to add one.</p>
+  <p class="legend"><span data-testid="isa-used">{gbp(a.used)}</span> used · S&amp;S {gbp(a.usedSns)} · Cash {gbp(a.usedCash)}<br>Open an ISA to list what you paid in.</p>
   {#if !a.rules.confirmed}
     <p class="note">ISA rules for {label} aren't confirmed yet, so Setu is using {gbp(cap)}.</p>
   {/if}
@@ -52,24 +51,17 @@
     <ul class="rows">
       {#each isas as h (h.id)}
         {@const r = retTxt(h)}
+        {@const live = isLinked(h)}
         <li>
-          {#if isLinked(h)}
-            <button class="row" type="button" on:click={() => onLive(h)}>
-              <span class="nm"><span class="t">{nameOf(h)}</span><small>{typeLabel(h)} · live price</small></span>
-              <span class="v">{gbp(+h.value || 0)}{#if r}<small data-testid="isa-return">{r}</small>{/if}</span>
-              <span class="chev" aria-hidden="true">›</span>
-            </button>
-          {:else}
-            <button class="row" type="button" on:click={() => onEdit(h.id, r ? undefined : 'paid')}>
-              <span class="nm"><span class="t"><span class="vh">Edit </span>{nameOf(h)}</span>
-                <small>{typeLabel(h)}{#if h.type === 'cashisa' && typeof h.aer === 'number'} · {priv(h.aer + '%')} AER{/if}</small></span>
-              <span class="v">{gbp(+h.value || 0)}
-                {#if r}<small data-testid="isa-return">{r}</small>
-                {:else}<small class="none" data-testid="isa-return-none">Add total paid in to see your return</small>{/if}
-              </span>
-              <span class="chev" aria-hidden="true">›</span>
-            </button>
-          {/if}
+          <button class="row" type="button" on:click={() => (live ? onLive(h) : onEdit(h.id, r ? undefined : 'paid'))}>
+            <span class="nm"><span class="t">{#if !live}<span class="vh">Edit </span>{/if}{h.provider || h.name || typeLabel(h)}</span>
+              <small>{typeLabel(h)}{live ? ' · live price' : h.type === 'cashisa' && typeof h.aer === 'number' ? ` · ${priv(h.aer + '%')} AER` : ''}</small></span>
+            <span class="v">{gbp(+h.value || 0)}
+              {#if r}<small data-testid="isa-return">{r}</small>
+              {:else if !live}<small class="none" data-testid="isa-return-none">Add total paid in to see your return</small>{/if}
+            </span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
         </li>
       {/each}
     </ul>

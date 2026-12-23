@@ -4,7 +4,7 @@
   import { scaleBudgets } from '$lib/categories';
   import { hasLoan, LOAN_NAMES, loansOf } from '$lib/loans';
   import { gbp, gbp2, priv } from '$lib/format';
-  import { monthKey, payDay } from '$lib/daily';
+  import { payDay, repriceTicks } from '$lib/daily';
   import { today } from '$lib/clock';
   import type { AppState, MoneyForm, Profile, UKItem } from '$lib/types';
   import Field from '../components/Field.svelte';
@@ -50,7 +50,7 @@
     if (!dirty()) return;
     const n = (v: string) => parseFloat(v) || 0;
     appState.patch(s => {
-      const all = !s.profile, p = (s.profile ??= {}), on = (k: keyof typeof F) => all || changed(k);
+      const all = !s.profile, old = { ...s.profile }, p = (s.profile ??= {}), on = (k: keyof typeof F) => all || changed(k);
       for (const k of ['salary', 'rent', 'everyday'] as const) if (on(k)) p[k] = n(F[k]);
       for (const k of ['payday', 'rentDay'] as const) if (on(k)) p[k] = n(F[k]) || 1;
       for (const k of ['name', 'moved'] as const) if (on(k)) p[k] = F[k].trim();
@@ -59,9 +59,7 @@
       if (on('everyday')) scaleBudgets(s, p.everyday!);
       if (changed('inBalance')) { p.inBalance = n(F.inBalance); p.inBalAt = $today; }
       if (all) { p.ukItems = []; p.bills = 0; }
-      // A rent already ticked as paid this month takes the new amount, as repriceTicks() does for bills
-      const paid = s.pay?.[monthKey(s, $today)]?.rent;
-      if (paid?.amt && on('rent')) paid.amt = p.rent;
+      s.pay = repriceTicks(s, old, $today).pay;
       shown = { ...F };
     });
     saved();

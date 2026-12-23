@@ -113,6 +113,21 @@ export function togglePaid(s: AppState, key: string, b: Bill): AppState {
   return { ...s, pay: next as unknown as AppState['pay'] };
 }
 
+/** After an edit: a new amount counts from this month on. Paid bills of earlier months keep the amount they had, which is
+ *  written down for those that were never ticked by hand. `old`: the profile before the edit. */
+export function repriceTicks(s: AppState, old: Profile | null | undefined, today: string): AppState {
+  if (!s.profile || !old) return s;
+  const was = new Map(commitments(old).map(c => [c.key, c.amt])), now = monthKey(s, today);
+  const next = new Map(commitments(s.profile).filter(c => was.get(c.key) !== c.amt).map(c => [c.key, c.amt]));
+  if (!next.size) return s;
+  const pay = { ...s.pay } as unknown as PayMap;
+  const put = (k: string, key: string, amt: number) => { pay[k] = { ...pay[k], [key]: { st: 'paid', amt } }; };
+  for (let k = monthKey(s, s.items.reduce((d, x) => (x.date < d ? x.date : d), s.startDate || today)); k < now; k = shiftKey(k, 1))
+    for (const b of billsFor({ ...s, profile: old }, k, 1, today)) if (b.paid && next.has(b.key)) put(k, b.key, b.amt);
+  for (const k in pay) if (k >= now) for (const [key, amt] of next) if (pay[k]?.[key]?.st === 'paid') put(k, key, amt);
+  return { ...s, pay: pay as unknown as AppState['pay'] };
+}
+
 // ── The balance ──
 export interface Balance {
   salary: number; estimated: boolean; carry: number; other: number; moneyIn: number;
