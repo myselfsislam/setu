@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { balance, billsFor, commitments, monthKey, repriceTicks } from '../../src/lib/daily.ts';
-import { billFrom, creditsIn, freeLoans, indiaOf, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
+import { billFrom, creditsIn, earlyCarry, freeLoans, indiaOf, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
 import { loansOf } from '../../src/lib/loans.ts';
 import { upgrade } from '../../src/lib/upgrade.ts';
 import { scaleBudgets } from '../../src/lib/categories.ts';
@@ -110,6 +110,26 @@ test('real salary: replaces the estimate, an early date starts the month, a far 
   assert.deepEqual(a.months!['2026-11'], { salary: 1 });
   assert.equal(saveMonth(s, '2026-12', { salary: 1, carry: 0, paidOn: '2026-11-25' }).months!['2026-12'].paidOn, undefined);
   assert.equal(balance(saveMonth(a, '2026-12', { salary: '', carry: '', paidOn: '2026-12-25' }), '2026-12', 125, T, 2500).estimated, true);
+});
+
+test('paid early: the balance after saving is the balance before plus the pay, whatever was entered, also when saved twice', () => {
+  let seed = 7; const r = (n: number) => (seed = (seed * 16807) % 2147483647) % n, day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`;
+  for (let i = 0; i < 400; i++) {
+    const t = 12 + r(13), today = day(t), paidOn = day(t - r(3));   // pay day 25: 12 to 24 December, entered up to two days later
+    const s = st({ payday: 25, salary: 40000, rent: 900, rentDay: 1 + r(31), ukItems: [uk('a', 50 + r(90), 1 + r(31)), uk('b', 30, t)] }, {
+      startDate: '2026-11-01', months: { '2026-11': { salary: r(2) ? 3000 : 0, carry: r(500) - 100 }, ...(r(3) ? {} : { '2026-12': { salary: 9, carry: 77, paidOn: '2026-12-28' } }) },
+      items: Array.from({ length: 6 }, (_, k) => ({ id: 'i' + k, date: day(1 + r(t)), cat: r(4) ? 'groceries' : 'invest', amt: 1 + r(900) / 100 })),
+      credits: [{ id: 'c', date: day(1 + r(t)), amt: r(80) }], bankAdj: { '2026-11': r(60) - 30 },
+      pay: { '2026-11': { 'uk:a': { st: r(2) ? 'paid' : 'unpaid', amt: 44 } } } as unknown as AppState['pay'],
+    });
+    const { '2026-12': _, ...only } = s.months!, before = balance({ ...s, months: only }, '2026-11', 118.75, today, 2612.34).bank;
+    const save = (x: AppState) => saveMonth(x, '2026-12', { salary: 3500, carry: earlyCarry(x, '2026-12', paidOn, 118.75, today, 2612.34), paidOn });
+    const a = save(s), b = save(a);
+    assert.equal(monthKey(a, today), '2026-12');
+    assert.ok(Math.abs(balance(a, '2026-12', 118.75, today, 0).bank - before - 3500) < 0.011, `case ${i}`);
+    assert.deepEqual(b.months, a.months);
+    assert.deepEqual(a.months!['2026-11'], s.months!['2026-11']);
+  }
 });
 
 test('other money in counts in its month, also on later days, and never lands in the future', () => {

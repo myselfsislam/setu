@@ -1,6 +1,6 @@
 // LAZY (MoneySheet only). Edits to everyday money. Each takes the latest saved state and returns a new one.
 // Field names and side effects match the old app's forms, because both apps use the same data.
-import { addDays, monthKey, periodRange, shiftKey } from './daily.ts';
+import { addDays, balance, monthKey, periodRange, shiftKey } from './daily.ts';
 import { hasLoan, LOAN_NAMES, loansOf, type Loan } from './loans.ts';
 import type { AppState, Credit, IndiaItem, MonthData, Profile, UKDebt, UKItem } from './types.ts';
 
@@ -88,6 +88,13 @@ export function saveMonth(s: AppState, key: string, o: { salary: unknown; carry:
   delete m.paidOn;
   if (paidOnOk(s, key, o.paidOn) && o.paidOn !== usualPayDay(s, key)) m.paidOn = o.paidOn;
   return { ...s, months: { ...s.months, [key]: m } };
+}
+/** Pay that came before its month began: what was left just before it, so that the balance after saving is the balance before plus the
+ *  pay. Spending and bills dated from `paidOn` on move to the new month, so they are added back here. */
+export function earlyCarry(s: AppState, key: string, paidOn: string, fx: number, today: string, estPay: number): number {
+  const { paidOn: _, ...m } = s.months?.[key] ?? {}, before = { ...s, months: { ...s.months, [key]: m } };
+  const after = saveMonth(s, key, { salary: 1, carry: 0, paidOn });
+  return p2(balance(before, shiftKey(key, -1), fx, today, estPay).bank - (balance(after, key, fx, today, 0).bank - 1));
 }
 export const creditsIn = (s: AppState, key: string): Credit[] =>
   (s.credits ?? []).filter(c => c?.date && monthKey(s, c.date) === key).sort((a, b) => b.date.localeCompare(a.date) || n(b.created) - n(a.created));

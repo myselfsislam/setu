@@ -116,6 +116,42 @@ try {
   await page.clock.runFor(15 * 3600_000);
   assert.match(await tid('today-spent'), /^£0.00 spent today/);
 
+  step = 'paid early';
+  const pay25 = { ...seed, profile: { ...seed.profile, payday: 25 }, months: { '2026-11': { salary: 3400, carry: 100 } } };
+  const ep = await open(pay25), eh = () => ep.locator('.balance-gbp').textContent(), link = ep.getByRole('button', { name: 'Got paid early?' }), dlg = ep.getByRole('dialog');
+  await ep.setViewportSize({ width: 320, height: 640 });
+  await ep.goto(BASE);
+  assert.equal(await eh(), '£1,815');
+  await ep.getByRole('button', { name: 'Change money in' }).click(); // the current month's form points the right way
+  await ep.getByLabel('Date it arrived').fill('2026-12-19');
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  assert.match(await dlg.getByRole('alert').textContent(), /Got paid early/);
+  await ep.keyboard.press('Escape');
+  await link.click();
+  assert.equal(await ep.getByLabel('Date it arrived').inputValue(), '2026-12-19');
+  assert.equal(await ep.getByLabel('Left from last month').inputValue(), '1819'); // the £4 coffee today moves to the new month
+  await ep.getByLabel('Date it arrived').fill('2026-12-20');
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  assert.match(await dlg.getByRole('alert').textContent(), /can’t be after today/);
+  await ep.getByLabel('Date it arrived').fill('2026-12-18');
+  assert.equal(await dlg.getByRole('alert').count(), 0);
+  await ep.getByLabel('Salary you received').fill('3500');
+  await shot('early-320', ep);
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click();
+  await dlg.waitFor({ state: 'detached' });
+  assert.equal(await eh(), '£5,315');
+  assert.match(await ep.locator('.month-pill').textContent(), /Dec 2026/);
+  assert.equal(await link.count(), 0);
+  const months = await ep.evaluate(() => JSON.parse(localStorage.getItem('setu-v1')).months);
+  assert.deepEqual(months, { '2026-11': { salary: 3400, carry: 100 }, '2026-12': { salary: 3500, carry: 1819, paidOn: '2026-12-18' } });
+  await ep.getByRole('button', { name: 'Previous month' }).click();
+  assert.equal(await link.count(), 0); // only offered for the month you're in
+  // More than two weeks before pay day it isn't offered
+  const far = await open({ ...pay25, profile: { ...pay25.profile, payday: 5 } });
+  await far.goto(BASE);
+  await far.getByTestId('today-left').waitFor();
+  assert.equal(await far.getByRole('button', { name: 'Got paid early?' }).count(), 0);
+
   step = 'editing a bill already ticked as paid';
   const elec = await open({ ...seed, profile: { ...seed.profile, ukItems: [{ id: 'el', name: 'Electricity', amt: 54, day: 5, every: 1, from: '' }] },
     pay: { '2026-11': { 'uk:el': { st: 'paid', amt: 54 } }, '2026-12': { rent: { st: 'paid', amt: 1000 } } } });

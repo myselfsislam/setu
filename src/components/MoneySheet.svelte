@@ -8,7 +8,7 @@
   import { gbp, gbp2, mLabel, shortDate } from '$lib/format';
   import { deleteAll, download, savedText, saveFile } from '$lib/backup';
   import { LOAN_NAMES, loansOf } from '$lib/loans';
-  import { billFrom, billsOf, creditsIn, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan,
+  import { billFrom, billsOf, creditsIn, earlyCarry, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan,
            saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv, uid, usualPayDay } from '$lib/moneyEdit';
   import Field from './Field.svelte';
   import type { AppState, Credit, SheetPayload, SheetResult, UKDebt, UKItem } from '$lib/types';
@@ -72,14 +72,28 @@
 
   // Money in
   const m0 = s0.months?.[month], usual = usualPayDay(s0, month), est = p0.salary ? takeHome(p0.salary, p0.pension === '' || p0.pension == null ? 5 : num(p0.pension), isScot(p0)).month : 0;
-  let salary = $state(str(m0?.salary)), carry = $state(str(m0?.carry)), paidOn = $state(m0?.paidOn && paidOnOk(s0, month, m0.paidOn) ? m0.paidOn : usual);
+  // "Got paid early?" opens the month that hasn't begun: saving starts it on the day the pay came.
+  const early = form === 'income' && month > monthKey(s0, $today), prevStart = periodRange(s0, shiftKey(month, -1)).start;
+  let salary = $state(str(m0?.salary)), carry = $state(str(m0?.carry)), paidOn = $state(early ? $today : m0?.paidOn && paidOnOk(s0, month, m0.paidOn) ? m0.paidOn : usual);
+  const left = (s: AppState) => earlyCarry(s, month, paidOn, $fxRate, $today, est);
+  let filled = $state('');   // what Setu worked out, until the user types their own
+  // svelte-ignore state_referenced_locally
+  if (early) carry = filled = String(left(s0));
+  function dateChanged() {
+    err = '';
+    if (early && paidOnOk(s0, month, paidOn) && String(carry) === filled) carry = filled = String(left($appState));
+  }
   const CREDITS = [['refund', 'Refund'], ['transfer', 'Transfer in'], ['bonus', 'Bonus'], ['cashback', 'Cashback'], ['gift', 'Gift'], ['other', 'Other']];
   const credits = $derived(creditsIn($appState, month));
   const blank = () => ({ id: '', type: 'refund', amt: '', note: '', date: $today, created: undefined as number | undefined });
   let c = $state(blank()), note = $state('');
   function saveSalary() {
+    if (!early && !paidOnOk(s0, month, paidOn) && paidOnOk(s0, shiftKey(month, 1), paidOn)) { err = 'Is this your next pay, in early? Close this and choose “Got paid early?” on Home.'; return; }
     if (!paidOnOk(s0, month, paidOn)) { err = `Choose a date within 15 days of your usual pay day, ${shortDate(usual)}.`; return; }
-    commit(s => saveMonth(s, month, { salary, carry, paidOn }), 'Saved');
+    if (early && paidOn > $today) { err = 'Choose the day your pay arrived. It can’t be after today.'; return; }
+    if (early && paidOn <= prevStart) { err = `Choose a date after ${shortDate(prevStart)}, when this month began.`; return; }
+    if (early && !(num(salary) > 0 || est)) { err = 'Enter the salary you received.'; return; }
+    commit(s => saveMonth(s, month, { salary, carry: early && String(carry) === filled ? left(s) : carry, paidOn }), early ? `Saved. ${mLabel(month)} has started.` : 'Saved');
   }
   function addCredit() {
     if (!(num(c.amt) > 0)) { err = 'Enter an amount above £0.'; return; }
@@ -184,15 +198,17 @@
   {@render acts(was ? 'Save' : 'Add', save, !ready)}
 
 {:else if form === 'income'}
+  {#if early}<p class="hint">{mLabel(month)} starts on the day your pay arrived. What you’ve entered for {mLabel(shiftKey(month, -1))} is kept.</p>{/if}
   <Field label="Salary you received" placeholder={est ? String(Math.round(est)) : '0'} bind:value={salary}>
     <span class="hint">{est ? `Leave empty to use your usual ${gbp(est)}.` : 'After tax, as it arrived in your bank.'}</span>
   </Field>
   <div class="two">
-    <div class="field set"><span class="field-label" aria-hidden="true">Date it arrived</span><input aria-label="Date it arrived" type="date" bind:value={paidOn} /></div>
+    <div class="field set"><span class="field-label" aria-hidden="true">Date it arrived</span><input aria-label="Date it arrived" type="date" max={early ? $today : undefined} bind:value={paidOn} onchange={dateChanged} /></div>
     <Field label="Left from last month" bind:value={carry} />
   </div>
-  <p class="hint">If your pay came early or late, change the date: this month then starts on that day.</p>
+  <p class="hint">{early ? 'Setu worked out what was left just before this pay. If your bank says something else, change it.' : 'If your pay came early or late, change the date: this month then starts on that day.'}</p>
   {@render acts('Save', saveSalary)}
+  {#if !early}
   <h3>Other money in</h3>
   {#if credits.length}
   <ul>
@@ -213,6 +229,7 @@
     <button type="button" class="btn btn-tonal btn-sm" onclick={addCredit}>{c.id ? 'Save change' : 'Add money in'}</button>
     <span role="status" class="hint">{note}</span>
   </div>
+  {/if}
 
 {:else if form === 'budgets'}
   <p class="hint">What you plan to spend each month. The total becomes your monthly spending budget.</p>

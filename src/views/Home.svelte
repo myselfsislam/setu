@@ -1,7 +1,7 @@
 <script lang="ts">
   import { appState, fxRate, hideMoney, openSheet, syncStatus, viewMonth, dismissNudge } from '$lib/store';
   import { takeHome, isScot, ukTime } from '$lib/finance';
-  import { balance, matchBank, monthKey, todayStats } from '$lib/daily';
+  import { balance, matchBank, monthKey, shiftKey, todayStats } from '$lib/daily';
   import { computeNudges } from '$lib/nudges';
   import { cats } from '$lib/categories';
   import { hasData } from '$lib/backup';
@@ -13,7 +13,8 @@
   import NudgeCard from '../components/NudgeCard.svelte';
 
   // Reactive: current month key
-  $: vm = $viewMonth ?? monthKey($appState, $today);
+  $: current = monthKey($appState, $today);
+  $: vm = $viewMonth ?? current;
 
   // Reactive: computed bank state
   $: P = $appState.profile;
@@ -25,6 +26,10 @@
   $: afterBills = B.bank - B.toPay;
   $: nextBill = B.toPayList[0];
 
+  // In the last two weeks before pay day, the next month can start early
+  $: payLinks = [P && (B.estimated ? 'Add the salary you got' : 'Change money in'), P && isCurrentMonth && T.daysLeft < 15 && 'Got paid early?'];
+
+  const TOTAL = '= In your bank now';
   type Row = [label: string, amount: number, bill?: boolean];
   $: rows = ([
     [B.estimated ? 'Estimated salary' : 'Salary credited', B.salary],
@@ -34,6 +39,7 @@
     ['− Spending logged', B.spent],
     B.inv && ['− Investments logged', B.inv],
     B.adj && [(B.adj < 0 ? '−' : '+') + ' Adjustment', Math.abs(B.adj)],
+    [TOTAL, B.bank],
   ] as (Row | 0)[]).filter((r): r is Row => !!r);
   $: metrics = ([['Bills paid', B.paid, 'bills'], ['Spent', B.spent, 'spent'], ['Invested', B.inv, 'invest'], ['Still to pay', B.toPay, 'due']] as [string, number, string][])
     .filter(m => m[2] !== 'invest' || m[1] > 0);
@@ -50,18 +56,19 @@
 
   // Reactive: nudges (only show first undismissed)
   $: nudges = computeNudges($appState, B, $fxRate);
-  $: activeNudge = nudges[0] ?? null;
+  $: activeNudge = nudges[0];
 
   // Reconciliation expand state
   let reconOpen = !!$appState.profile && window.matchMedia('(min-width: 1024px)').matches;   // open where there is room
 
-  $: isCurrentMonth = vm === monthKey($appState, $today);
+  $: isCurrentMonth = vm === current;
 
   // Nothing saved on this device at all (fresh browser, new phone, or home-screen app with its own storage)
   $: isEmpty = !hasData($appState);
 
+  const toSettings = () => activeTab.set('settings');
   function openRestore() {
-    activeTab.set('settings');
+    toSettings();
     setTimeout(() => document.getElementById('backup')?.scrollIntoView({ block: 'start' }), 50);
   }
 
@@ -104,7 +111,7 @@
     <p class="hero-sub">
       {B.estimated ? 'Based on estimated salary' : 'Money in this month'} {gbp(B.moneyIn)}
     </p>
-    {#if P}<button class="pay" on:click={() => openSheet('money', 'Money in', { form: 'income', month: vm })}>{B.estimated ? 'Add the salary you got' : 'Change money in'} ›</button>{/if}
+    {#each payLinks as label, n}{#if label}<button class="pay" on:click={() => openSheet('money', n ? label : 'Money in', { form: 'income', month: shiftKey(vm, n) })}>{label} ›</button>{/if}{/each}
 
     {#if B.toPay > 0 || isCurrentMonth}
     <div class="ahead">
@@ -159,15 +166,11 @@
     <table class="recon">
       <tbody>
         {#each rows as [label, v, isBill]}
-        <tr>
+        <tr class:total={label === TOTAL}>
           <th>{label}</th>
           <td class:dual={isBill}>{gbp(v)}{#if isBill}<span class="inr-sm">{inrCompact(v * $fxRate)}</span>{/if}</td>
         </tr>
         {/each}
-        <tr class="total">
-          <th>= In your bank now</th>
-          <td>{gbp(B.bank)}</td>
-        </tr>
       </tbody>
     </table>
     {#if isCurrentMonth}
@@ -211,7 +214,7 @@
     {/if}
   </section>
   {:else if !isEmpty}
-  <button class="card uk-days uk-empty" on:click={() => activeTab.set('settings')}>
+  <button class="card uk-days uk-empty" on:click={toSettings}>
     <span class="uk-unit">Add the date you moved to the UK to count your days here</span>
     <span class="uk-link">Settings →</span>
   </button>
@@ -241,14 +244,14 @@
   {/if}
 
   <!-- No-setup prompt -->
-  {#if !$appState.profile?.salary}
+  {#if !P?.salary}
   <div class="setup-prompt card">
     <div class="setup-icon">👋</div>
     <div>
       <p class="setup-title">Set up takes 3 minutes</p>
       <p class="setup-sub">Add your salary to see your real numbers.</p>
     </div>
-    <button class="btn btn-primary btn-sm" on:click={() => activeTab.set('settings')}>Set up</button>
+    <button class="btn btn-primary btn-sm" on:click={toSettings}>Set up</button>
   </div>
   {/if}
 
@@ -314,7 +317,7 @@
   }
 
   .hero-sub:has(+ .pay) { margin-bottom: 0; }
-  .pay { display: block; min-height: 44px; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--hero-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .pay { min-height: 44px; margin: 0 20px 8px 0; font-size: 14px; font-weight: 600; color: var(--hero-ink); text-decoration: underline; text-underline-offset: 3px; }
   .pay:focus-visible { outline: 2px solid var(--focus-on-hero); outline-offset: 2px; border-radius: var(--r-sm); }
 
   /* Still to pay, after bills, month end */
