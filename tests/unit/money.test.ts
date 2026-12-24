@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balance, billsFor, commitments, monthKey, repriceTicks } from '../../src/lib/daily.ts';
-import { billFrom, creditsIn, earlyCarry, freeLoans, indiaOf, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
+import { balance, billsFor, commitments, monthKey, repriceTicks, shiftKey, togglePaid } from '../../src/lib/daily.ts';
+import { billFrom, creditsIn, earlyCarry, freeLoans, indiaOf, movedCarry, removeBill, removeLoan, saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv } from '../../src/lib/moneyEdit.ts';
 import { loansOf } from '../../src/lib/loans.ts';
 import { upgrade } from '../../src/lib/upgrade.ts';
 import { scaleBudgets } from '../../src/lib/categories.ts';
@@ -129,6 +129,35 @@ test('paid early: the balance after saving is the balance before plus the pay, w
     assert.ok(Math.abs(balance(a, '2026-12', 118.75, today, 0).bank - before - 3500) < 0.011, `case ${i}`);
     assert.deepEqual(b.months, a.months);
     assert.deepEqual(a.months!['2026-11'], s.months!['2026-11']);
+  }
+});
+
+test('around an early pay day a bill is listed once, and changing the pay date afterwards moves what was left', () => {
+  const T = '2026-12-24', N = '2026-11', D = '2026-12', fx = 125, bank = (x: AppState) => balance(x, D, fx, T, 0).bank;
+  const s = st({ payday: 25, ukItems: [uk('tv', 7.79, 23), uk('gas', 40, 1)] }, { startDate: '2026-10-25', months: { [N]: { salary: 4000, carry: 0 } }, items: [{ id: 'i', date: T, cat: 'groceries', amt: 40.74 }] });
+  const early = saveMonth(s, D, { salary: 3000, carry: earlyCarry(s, D, '2026-12-23', fx, T, 0), paidOn: '2026-12-23' });
+  const list = (x: AppState, k: string) => billsFor(x, k, fx, T).map(b => `${b.name} ${b.due} ${b.paid}`);
+  assert.deepEqual(list(early, N), ['gas 2026-12-01 true']);
+  assert.deepEqual(list(early, D), ['tv 2026-12-23 true', 'gas 2027-01-01 false', 'tv 2027-01-23 false']);
+  assert.equal(bank(early).toFixed(2), '6911.47');
+  const later = saveMonth(early, D, { salary: 3000, carry: movedCarry(early, D, T, fx, T), paidOn: T });
+  assert.equal(later.months![D].carry, 3952.21);
+  assert.equal(bank(later).toFixed(2), '6911.47');
+  assert.deepEqual(list(later, N), ['gas 2026-12-01 true', 'tv 2026-12-23 true']);
+  // the tick stays with the payment it was made on
+  const un = togglePaid(early, billsFor(early, D, fx, T)[0]);
+  assert.equal(bank(un).toFixed(2), '6919.26');
+  const back = saveMonth(un, D, { salary: 3000, carry: movedCarry(un, D, T, fx, T), paidOn: T });
+  assert.equal(bank(back).toFixed(2), '6919.26'); assert.deepEqual(list(back, D), ['gas 2027-01-01 false', 'tv 2027-01-23 false']);
+});
+
+test('every payment is listed exactly once, whatever day pay came on', () => {
+  let seed = 11; const r = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+  for (let i = 0; i < 300; i++) {
+    const payday = 1 + r(31), base = st({ payday, rent: 900, rentDay: 1 + r(31), ukItems: [uk('a', 5, 1 + r(31)), { ...uk('q', 9, 1 + r(31)), every: 3, from: '2026-08' }] });
+    const months = Array.from({ length: 12 }, (_, k) => shiftKey('2026-06', k)), all = (x: AppState) => months.slice(1, -1).flatMap(k => billsFor(x, k, 125, '2027-12-31').map(b => b.key + ' ' + b.due)).sort();
+    const paid: AppState = { ...base, months: Object.fromEntries(months.slice(3, -3).filter(() => r(2)).map(k => [k, { paidOn: new Date(Date.UTC(+k.slice(0, 4), +k.slice(5) - 1, Math.min(payday, 28) + r(21) - 10)).toISOString().slice(0, 10) }])) };
+    assert.deepEqual(all(paid), all(base), `case ${i}`);
   }
 });
 

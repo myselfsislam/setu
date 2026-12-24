@@ -9,8 +9,7 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 export const isoDay = (d: Date): string => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 const noon = (s: string) => new Date(s + 'T12:00');
 export const addDays = (s: string, n: number): string => { const d = noon(s); d.setDate(d.getDate() + n); return isoDay(d); };
-export const daysBetween = (a: string, b: string): number => Math.round((noon(b).getTime() - noon(a).getTime()) / 864e5);
-const dim = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
+export const daysBetween = (a: string, b: string): number => Math.round((+noon(b) - +noon(a)) / 864e5);
 const num = (v: unknown) => Number(v) || 0;
 
 export function shiftKey(key: string, n: number): string {
@@ -20,12 +19,11 @@ export function shiftKey(key: string, n: number): string {
 const mDiff = (a: string, b: string) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
 
 // ── Pay-period months. A key is the calendar month the period STARTS in: pay day 25 makes 25 Sep–24 Oct "2026-09". ──
-export const payDay = (s: AppState): number => Math.min(31, Math.max(1, parseInt(String(s.profile?.payday ?? 1), 10) || 1));
+export const payDay = (s: AppState): number => Math.min(31, Math.max(1, parseInt(String(s.profile?.payday), 10) || 1));
 
-function normStart(s: AppState, key: string): string {
-  const y = +key.slice(0, 4), m = +key.slice(5, 7) - 1;
-  return `${key}-${p2(Math.min(payDay(s), dim(y, m)))}`;
-}
+/** `day` in a calendar month, or the last day of a shorter one. */
+const dayIn = (key: string, day: number) => `${key}-${p2(Math.min(day, new Date(+key.slice(0, 4), +key.slice(5, 7), 0).getDate()))}`;
+const normStart = (s: AppState, key: string) => dayIn(key, payDay(s));
 /** The day salary really arrived (entered in the legacy app), if within 15 days of the usual pay day. Counted in
  *  hours, not whole days, because the legacy app does: 15 days across the October clock change is just outside. */
 function paidOn(s: AppState, key: string): string | null {
@@ -45,14 +43,10 @@ export function periodRange(s: AppState, key: string): { start: string; end: str
   const end = addDays(paidOn(s, nk) ?? normStart(s, nk), -1);
   return { start, end, days: daysBetween(start, end) + 1 };
 }
-/** The date a bill taken on `day` falls on within the period. */
+/** The date a bill taken on `day` falls on in the month, going by the usual pay day: an early or late one doesn't move bills. */
 export function dueIn(s: AppState, key: string, day: number): string {
-  const r = periodRange(s, key);
-  for (let k = 0; k < 2; k++) {
-    const mk = shiftKey(r.start.slice(0, 7), k), d = `${mk}-${p2(Math.min(day, dim(+mk.slice(0, 4), +mk.slice(5, 7) - 1)))}`;
-    if (d >= r.start && d <= r.end) return d;
-  }
-  return r.start;
+  const { start, end } = periodRange({ ...s, months: {} }, key);
+  return [key, shiftKey(key, 1)].map(k => dayIn(k, day)).find(d => d >= start && d <= end) ?? start;
 }
 
 // ── Bills ──
@@ -91,25 +85,28 @@ const applies = (s: AppState, c: Commitment, key: string) => falls(c, key) && !s
 export const skippedFor = (s: AppState, key: string): Commitment[] =>
   s.profile ? commitments(s.profile).filter(c => falls(c, key) && !!s.skip?.[key]?.[c.key]) : [];
 
-export interface Bill extends Commitment { due: string; paid: boolean; amtGBP: number }
+/** `month`: the month it belongs to, and where its tick is kept. Differs from the month it's listed in only around an early or late pay day. */
+export interface Bill extends Commitment { month: string; due: string; paid: boolean; amtGBP: number }
 type PayMap = Record<string, Record<string, { st: string; amt?: number }>>;
 
-/** Bills charged in the month, in the order they leave. A bill counts as paid from its due date unless ticked otherwise. */
+/** Bills charged in the month, in the order they leave. A bill counts as paid from its due date unless ticked otherwise.
+ *  Due dates come from the usual pay day. When pay came early or late, each bill is listed in the one month its date is now in. */
 export function billsFor(s: AppState, key: string, fx: number, today: string): Bill[] {
   if (!s.profile) return [];
-  const ticks = (s.pay as unknown as PayMap | undefined)?.[key] ?? {}, auto = s.profile.autoPaid !== false;
-  return commitments(s.profile).filter(c => applies(s, c, key)).map(c => {
+  const r = periodRange(s, key), auto = s.profile.autoPaid !== false, all = commitments(s.profile);
+  return [-1, 0, 1].map(n => shiftKey(key, n)).flatMap(month => all.filter(c => applies(s, c, month)).map(c => {
+    const ticks = (s.pay as unknown as PayMap | undefined)?.[month] ?? {};
     // Earlier versions of this app saved India ticks under in:/inv: instead of the legacy item: key.
     const id = c.key.replace(/^item:/, ''), o = ticks[c.key] ?? (c.grp === 'in' ? ticks['in:' + id] ?? ticks['inv:' + id] : undefined);
-    const due = dueIn(s, key, c.day), paid = o ? o.st === 'paid' : auto && due <= today;
+    const due = dueIn(s, month, c.day), paid = o ? o.st === 'paid' : auto && due <= today;
     const amt = o?.st === 'paid' && o.amt != null ? num(o.amt) : c.amt;
-    return { ...c, due, paid, amt, amtGBP: c.cur === 'inr' ? amt / fx : amt };
-  }).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+    return { ...c, month, due, paid, amt, amtGBP: c.cur === 'inr' ? amt / fx : amt };
+  })).filter(b => b.due >= r.start && b.due <= r.end).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
 }
 
-export function togglePaid(s: AppState, key: string, b: Bill): AppState {
+export function togglePaid(s: AppState, b: Bill): AppState {
   const pay = (s.pay ?? {}) as unknown as PayMap;
-  const next = { ...pay, [key]: { ...pay[key], [b.key]: b.paid ? { st: 'unpaid' } : { st: 'paid', amt: b.amt } } };
+  const next = { ...pay, [b.month]: { ...pay[b.month], [b.key]: b.paid ? { st: 'unpaid' } : { st: 'paid', amt: b.amt } } };
   return { ...s, pay: next as unknown as AppState['pay'] };
 }
 
@@ -123,7 +120,7 @@ export function repriceTicks(s: AppState, old: Profile | null | undefined, today
   const pay = { ...s.pay } as unknown as PayMap;
   const put = (k: string, key: string, amt: number) => { pay[k] = { ...pay[k], [key]: { st: 'paid', amt } }; };
   for (let k = monthKey(s, s.items.reduce((d, x) => (x.date < d ? x.date : d), s.startDate || today)); k < now; k = shiftKey(k, 1))
-    for (const b of billsFor({ ...s, profile: old }, k, 1, today)) if (b.paid && next.has(b.key)) put(k, b.key, b.amt);
+    for (const b of billsFor({ ...s, profile: old }, k, 1, today)) if (b.paid && next.has(b.key)) put(b.month, b.key, b.amt);
   for (const k in pay) if (k >= now) for (const [key, amt] of next) if (pay[k]?.[key]?.st === 'paid') put(k, key, amt);
   return { ...s, pay: pay as unknown as AppState['pay'] };
 }

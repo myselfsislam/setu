@@ -34,9 +34,9 @@ export interface Reminder { id: string; title: string; note: string; start: stri
 /** One entry per regular payment, starting at the next one that isn't paid yet. */
 export function billReminders(s: AppState, today: string): Reminder[] {
   if (!s.profile) return [];
-  const cur = monthKey(s, today), months = Array.from({ length: 25 }, (_, i) => billsFor(s, shiftKey(cur, i), 1, today));
+  const cur = monthKey(s, today), bills = Array.from({ length: 25 }, (_, i) => billsFor(s, shiftKey(cur, i), 1, today)).flat();
   return commitments(s.profile).filter(c => !needsMonth(c)).flatMap(c => {
-    const next = months.map(m => m.find(b => b.key === c.key)).find(b => b && !b.paid && b.due >= today);
+    const next = bills.find(b => b.key === c.key && !b.paid && b.due >= today);
     if (!next) return [];
     const dd = `${next.due.slice(0, 8)}${String(Math.min(c.day, 28)).padStart(2, '0')}`;
     return [{ id: c.key, title: `${c.name} due`, every: c.every, day: c.day, start: dd < today ? firstOn(shiftKey(dd.slice(0, 7), c.every) + '-01', c.day, c.every) : dd,

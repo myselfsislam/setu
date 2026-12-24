@@ -34,7 +34,7 @@
   }
 
   function toggle(b: Bill) {
-    appState.update(s => togglePaid(s, vm, b));
+    appState.update(s => togglePaid(s, b));
   }
 
   const dueLabel = (due: string, today: string) =>
@@ -84,7 +84,7 @@
       <span class="section-sub">{g.sum}/mo</span>
     </div>
     <div class="bill-list">
-      {#each g.L as b (b.key)}
+      {#each g.L as b (b.key + b.month)}
       <div class="bill-row" class:paid={b.paid}>
         <div class="bill-info">
           <span class="bill-name">{b.name}</span>

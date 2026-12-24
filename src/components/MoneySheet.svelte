@@ -8,7 +8,7 @@
   import { gbp, gbp2, mLabel, shortDate } from '$lib/format';
   import { deleteAll, download, savedText, saveFile } from '$lib/backup';
   import { LOAN_NAMES, loansOf } from '$lib/loans';
-  import { billFrom, billsOf, creditsIn, earlyCarry, freeLoans, indiaOf, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan,
+  import { billFrom, billsOf, creditsIn, earlyCarry, freeLoans, indiaOf, movedCarry, paidOnOk, removeBill, removeCredit, removeDebt, removeIndia, removeLoan,
            saveBill, saveBudgets, saveCredit, saveDebt, saveIndia, saveLoan, saveMonth, spendingCsv, uid, usualPayDay } from '$lib/moneyEdit';
   import Field from './Field.svelte';
   import type { AppState, Credit, SheetPayload, SheetResult, UKDebt, UKItem } from '$lib/types';
@@ -50,7 +50,7 @@
   // svelte-ignore state_referenced_locally
   const next0 = next;
   function periodDay(key: string, d: number) {
-    const r = periodRange(s0, key), at = `${r.start.slice(0, 7)}-${String(d).padStart(2, '0')}`;
+    const r = periodRange({ ...s0, months: {} }, key), at = `${r.start.slice(0, 7)}-${String(d).padStart(2, '0')}`;
     return at < r.start ? shiftKey(r.start.slice(0, 7), 1) : r.start;
   }
 
@@ -75,13 +75,13 @@
   // "Got paid early?" opens the month that hasn't begun: saving starts it on the day the pay came.
   const early = form === 'income' && month > monthKey(s0, $today), prevStart = periodRange(s0, shiftKey(month, -1)).start;
   let salary = $state(str(m0?.salary)), carry = $state(str(m0?.carry)), paidOn = $state(early ? $today : m0?.paidOn && paidOnOk(s0, month, m0.paidOn) ? m0.paidOn : usual);
-  const left = (s: AppState) => earlyCarry(s, month, paidOn, $fxRate, $today, est);
-  let filled = $state('');   // what Setu worked out, until the user types their own
+  const left = (s: AppState) => (early ? earlyCarry(s, month, paidOn, $fxRate, $today, est) : movedCarry(s, month, paidOn, $fxRate, $today));
+  let filled = $state(str(m0?.carry));   // the saved amount or what Setu worked out, until the user types their own
   // svelte-ignore state_referenced_locally
   if (early) carry = filled = String(left(s0));
   function dateChanged() {
     err = '';
-    if (early && paidOnOk(s0, month, paidOn) && String(carry) === filled) carry = filled = String(left($appState));
+    if (filled && paidOnOk(s0, month, paidOn) && String(carry) === filled) carry = filled = String(left($appState));
   }
   const CREDITS = [['refund', 'Refund'], ['transfer', 'Transfer in'], ['bonus', 'Bonus'], ['cashback', 'Cashback'], ['gift', 'Gift'], ['other', 'Other']];
   const credits = $derived(creditsIn($appState, month));
@@ -93,7 +93,7 @@
     if (early && paidOn > $today) { err = 'Choose the day your pay arrived. It can’t be after today.'; return; }
     if (early && paidOn <= prevStart) { err = `Choose a date after ${shortDate(prevStart)}, when this month began.`; return; }
     if (early && !(num(salary) > 0 || est)) { err = 'Enter the salary you received.'; return; }
-    commit(s => saveMonth(s, month, { salary, carry: early && String(carry) === filled ? left(s) : carry, paidOn }), early ? `Saved. ${mLabel(month)} has started.` : 'Saved');
+    commit(s => saveMonth(s, month, { salary, carry: filled && String(carry) === filled ? left(s) : carry, paidOn }), early ? `Saved. ${mLabel(month)} has started.` : 'Saved');
   }
   function addCredit() {
     if (!(num(c.amt) > 0)) { err = 'Enter an amount above £0.'; return; }

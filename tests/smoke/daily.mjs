@@ -146,6 +146,29 @@ try {
   assert.deepEqual(months, { '2026-11': { salary: 3400, carry: 100 }, '2026-12': { salary: 3500, carry: 1819, paidOn: '2026-12-18' } });
   await ep.getByRole('button', { name: 'Previous month' }).click();
   assert.equal(await link.count(), 0); // only offered for the month you're in
+  // A bill due around the early date is listed once, and correcting the pay date afterwards leaves the balance right
+  const mv = await open({ ...pay25, profile: { ...pay25.profile, ukItems: [{ id: 'tv', name: 'Hoichoi', amt: 7.79, day: 18, every: 1, from: '' }] } }), mh = () => mv.locator('.balance-gbp').textContent();
+  const md = mv.getByRole('dialog'), mSave = async () => { await md.getByRole('button', { name: 'Save', exact: true }).click(); await md.waitFor({ state: 'detached' }); }, rows = () => mv.locator('.bill-row', { hasText: 'Hoichoi' });
+  await mv.goto(BASE);
+  assert.equal(await mh(), '£1,807'); // 3400 + 100 + 25 - 1000 - 200 - 7.79 - 510
+  await mv.getByRole('button', { name: 'Got paid early?' }).click();
+  await mv.getByLabel('Salary you received').fill('3500');
+  await mv.getByLabel('Date it arrived').fill('2026-12-18');
+  await mSave();
+  assert.equal(await mh(), '£5,307');
+  await mv.getByRole('tab', { name: 'Bills' }).click();
+  assert.deepEqual(await rows().locator('.bill-meta').allInnerTexts(), ['Was due 18 Dec', 'Due 18 Jan']);
+  await mv.getByRole('button', { name: 'Previous month' }).click();
+  assert.equal(await rows().count(), 0);
+  await mv.getByRole('button', { name: 'Next month' }).click();
+  await mv.getByRole('tab', { name: 'Home' }).click();
+  await mv.getByRole('button', { name: 'Change money in' }).click();
+  await mv.getByLabel('Date it arrived').fill('2026-12-19');
+  assert.equal(await mv.getByLabel('Left from last month').inputValue(), '1811.21'); // the bill is back in the month before
+  await mSave();
+  assert.equal(await mh(), '£5,307');
+  await mv.getByRole('tab', { name: 'Bills' }).click();
+  assert.deepEqual(await rows().locator('.bill-meta').allInnerTexts(), ['Due 18 Jan']);
   // More than two weeks before pay day it isn't offered
   const far = await open({ ...pay25, profile: { ...pay25.profile, payday: 5 } });
   await far.goto(BASE);

@@ -38,7 +38,7 @@
   <header><h2>Bills to pay</h2><button on:click={() => activeTab.set('bills')}>See all</button></header>
   {#if unpaid.length}
   <ul>
-    {#each unpaid.slice(0, 4) as b (b.key)}
+    {#each unpaid.slice(0, 4) as b (b.key + b.month)}
     <li>
       <span class="what"><b>{b.name}</b><small>Due {shortDate(b.due)}</small></span>
       <span class="amt"><b>{gbp2(b.amtGBP)}</b></span>

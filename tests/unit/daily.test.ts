@@ -30,7 +30,7 @@ test('the balance counts only bills that are paid; the rest are still to pay', (
   const b = balance(s, '2026-12', 125, T, 3000);
   assert.deepEqual([b.paid, b.toPay, b.spent, b.inv, b.bank], [1020, 150, 60, 100, 1820]);
   assert.deepEqual(b.bills.map(x => x.key), ['rent', 'uk:phone']);
-  const un = balance(togglePaid(s, '2026-12', b.bills[0]), '2026-12', 125, T, 3000);
+  const un = balance(togglePaid(s, b.bills[0]), '2026-12', 125, T, 3000);
   assert.deepEqual([un.bank, un.toPay], [2820, 1150]);      // unticking rent puts it back in the bank
 });
 

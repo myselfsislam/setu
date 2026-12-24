@@ -31,7 +31,7 @@ export const removeBill = (s: AppState, id: string) => withProfile(s, p => setBi
 /** Keeps the original start when the cycle hasn't moved, so earlier months still show the bill. `month`: the calendar month it's next taken. */
 export function billFrom(s: AppState, old: UKItem | undefined, every: number, day: number, month: string): string {
   if (every === 1) return old && +old.every === 1 ? old.from ?? '' : '';
-  const key = monthKey(s, `${month}-${String(day).padStart(2, '0')}`);
+  const key = monthKey({ ...s, months: {} }, `${month}-${String(day).padStart(2, '0')}`);   // bills go by the usual pay day (billsFor)
   if (old?.from && +old.every === every && old.from <= key) {
     let k = old.from;
     while (k < key) k = shiftKey(k, every);
@@ -95,6 +95,12 @@ export function earlyCarry(s: AppState, key: string, paidOn: string, fx: number,
   const { paidOn: _, ...m } = s.months?.[key] ?? {}, before = { ...s, months: { ...s.months, [key]: m } };
   const after = saveMonth(s, key, { salary: 1, carry: 0, paidOn });
   return p2(balance(before, shiftKey(key, -1), fx, today, estPay).bank - (balance(after, key, fx, today, 0).bank - 1));
+}
+/** The pay date of a month already saved was changed: spending and bills move between the months, so what was left moves with them
+ *  and the balance stays as it was. */
+export function movedCarry(s: AppState, key: string, paidOn: string, fx: number, today: string): number {
+  const m = s.months?.[key], bank = (x: AppState) => balance(x, key, fx, today, 0).bank;
+  return p2(n(m?.carry) + bank(s) - bank(saveMonth(s, key, { salary: m?.salary, carry: m?.carry, paidOn })));
 }
 export const creditsIn = (s: AppState, key: string): Credit[] =>
   (s.credits ?? []).filter(c => c?.date && monthKey(s, c.date) === key).sort((a, b) => b.date.localeCompare(a.date) || n(b.created) - n(a.created));
