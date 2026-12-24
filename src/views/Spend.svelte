@@ -3,7 +3,7 @@
   import { addDays, monthKey } from '$lib/daily';
   import { today } from '$lib/clock';
   import { gbp, gbp2, inrCompact, mLabel, shortDate } from '$lib/format';
-  import { cats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
+  import { allCats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
   import SumRow from '../components/SumRow.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
   import AddSpendSheet from '../components/AddSpendSheet.svelte';
@@ -16,14 +16,14 @@
 
   // ---- Items for this month ----
   $: allMonthItems = $appState.items.filter(x => monthKey($appState, x.date) === vm);
-  $: spendItems = allMonthItems.filter(x => !isInv(x));
-  $: investItems = allMonthItems.filter(x => isInv(x));
 
   // ---- Budget totals ----
-  $: allCats = cats($appState);
-  $: totalBudget = allCats.reduce((s, c) => s + c.budget, 0);
-  $: totalSpent  = spendItems.reduce((s, x) => s + x.amt, 0);
-  $: totalInvest = investItems.reduce((s, x) => s + x.amt, 0);
+  $: C = allCats($appState);
+  $: totalBudget = C.reduce((s, c) => s + c.budget, 0);
+  // Investments are listed with the rest, but add up on their own
+  const total = (xs: SpendItem[], inv: boolean) => xs.reduce((s, x) => (isInv(x) === inv ? s + x.amt : s), 0);
+  $: totalSpent  = total(allMonthItems, false);
+  $: totalInvest = total(allMonthItems, true);
   $: budgetLeft  = totalBudget - totalSpent;
   $: overBudget  = budgetLeft < 0;
   $: sums = [
@@ -38,11 +38,11 @@
   let filterCat = '';
   let searchQ   = '';
 
-  $: filteredItems = spendItems.filter(x => {
+  $: filteredItems = allMonthItems.filter(x => {
     if (filterCat && x.cat !== filterCat) return false;
     if (searchQ) {
       const q = searchQ.toLowerCase();
-      const c = allCats.find(c => c.k === x.cat);
+      const c = C.find(c => c.k === x.cat);
       return (x.note ?? '').toLowerCase().includes(q)
           || (c?.label ?? '').toLowerCase().includes(q)
           || String(x.amt).includes(q);
@@ -61,18 +61,17 @@
       g.push(x);
       map.set(x.date, g);
     });
-    return [...map.entries()].map(([date, items]) => ({
-      date,
-      items,
-      dayTotal: items.reduce((s, x) => s + x.amt, 0),
-    }));
+    return [...map].map(([date, items]) => {
+      const spent = total(items, false), inv = total(items, true);
+      return { date, items, dayTotal: [spent && gbp2(spent), inv && gbp2(inv) + ' invested'].filter(Boolean).join(' · ') };
+    });
   })();
 
   // ---- Add / edit sheet ----
   let sheetOpen = false;
   let editingItem: SpendItem | null = null;
   let lastAdded: SpendItem | null = null;
-  let undoTimer: ReturnType<typeof setTimeout> | null = null;
+  let undoTimer: ReturnType<typeof setTimeout> | undefined;
 
   function openAdd() {
     editingItem = null;
@@ -88,7 +87,7 @@
     if (!item) lastAdded = null;
     else if (!editingItem) {
       lastAdded = item;
-      if (undoTimer) clearTimeout(undoTimer);
+      clearTimeout(undoTimer);
       undoTimer = setTimeout(() => { lastAdded = null; }, 6000);
     }
   }
@@ -98,7 +97,7 @@
     const id = lastAdded.id;
     appState.update(s => ({ ...s, items: s.items.filter(x => x.id !== id) }));
     lastAdded = null;
-    if (undoTimer) clearTimeout(undoTimer);
+    clearTimeout(undoTimer);
   }
 
   // ---- Date label ----
@@ -143,7 +142,7 @@
       class:active={filterCat === ''}
       on:click={() => filterCat = ''}
     >All</button>
-    {#each allCats as c}
+    {#each C as c}
     <button
       class="fchip"
       class:active={filterCat === c.k}
@@ -183,7 +182,7 @@
   <!-- Undo banner -->
   {#if lastAdded}
   <div class="undo-bar">
-    <span>Added {lastAdded.note ?? allCats.find(c => c.k === lastAdded!.cat)?.label ?? 'item'} {gbp2(lastAdded.amt)}</span>
+    <span>Added {lastAdded.note ?? C.find(c => c.k === lastAdded!.cat)?.label ?? 'item'} {gbp2(lastAdded.amt)}</span>
     <button class="undo-btn" on:click={undo}>Undo</button>
   </div>
   {/if}
@@ -205,10 +204,10 @@
     <div class="day-group">
       <div class="day-header">
         <span class="day-label">{dayLabel(group.date)}</span>
-        <span class="day-total">{gbp2(group.dayTotal)}</span>
+        <span class="day-total">{group.dayTotal}</span>
       </div>
       {#each group.items as item}
-      {@const c = allCats.find(x => x.k === item.cat)}
+      {@const c = C.find(x => x.k === item.cat)}
       <button
         class="item-row"
         on:click={() => openEdit(item)}

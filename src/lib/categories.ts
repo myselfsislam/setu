@@ -53,6 +53,10 @@ export function cats(state: AppState): Category[] {
   }));
 }
 
+/** Every category an entry can have: the budget ones, and investments, which have no budget and never count as spending. */
+export const allCats = (state: AppState): Category[] =>
+  [...cats(state), { k: 'invest', label: 'Investments', budget: 0, color: catColor('invest'), icon: catIcon('invest') }];
+
 /** A new monthly total keeps each category's share, as in the old app. Until a category is changed there is nothing to rescale. */
 export function scaleBudgets(s: AppState, total: number): void {
   const C = s.cats as unknown as { budget: number }[] | null;

@@ -3,7 +3,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { appState, fxRate } from '$lib/store';
   import { today } from '$lib/clock';
-  import { cats } from '$lib/categories';
+  import { allCats } from '$lib/categories';
   import { gbp2, shortDate } from '$lib/format';
   import { addDays } from '$lib/daily';
   import { uid } from '$lib/moneyEdit';
@@ -13,7 +13,7 @@
 
   let { payload, onClose }: { payload: SheetPayload; onClose: (r?: SheetResult) => void } = $props();
   // svelte-ignore state_referenced_locally
-  const file = payload.file, C = cats($appState);
+  const file = payload.file, C = allCats($appState);
   type Row = { id: string; amt: string; note: string; cat: string; date: string; hint: string };
   let rows = $state<Row[]>([]), kept = $state<string[]>([]), err = $state(''), status = $state(''), text = $state('');
 

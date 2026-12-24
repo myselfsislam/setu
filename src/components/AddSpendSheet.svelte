@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { appState } from '$lib/store';
   import { today as day } from '$lib/clock';
+  import { addDays } from '$lib/daily';
   import { bottomSheet } from '$lib/actions/bottomSheet';
-  import { cats, catColor, catIcon } from '$lib/categories';
+  import { allCats } from '$lib/categories';
   import type { SpendItem } from '$lib/types';
 
   export let editItem: SpendItem | null = null;
@@ -11,7 +12,7 @@
   export let onClose: () => void;
   export let onSaved: (item: SpendItem | null) => void = () => {};
 
-  $: allCats = cats($appState);
+  $: C = allCats($appState);
 
   let amt = '';
   let note = '';
@@ -69,7 +70,7 @@
   }
 
   // Min date: 1 year back
-  $: minDate = new Date(Date.now() - 366 * 86400000).toISOString().slice(0, 10);
+  $: minDate = addDays(today, -366);
 </script>
 
 <!-- Backdrop -->
@@ -113,7 +114,7 @@
     <!-- Category chips -->
     <div class="cat-label">Category</div>
     <div class="cat-chips">
-      {#each allCats as c}
+      {#each C as c}
       <button
         class="cat-chip"
         class:active={selectedCat === c.k}

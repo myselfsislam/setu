@@ -228,6 +228,69 @@ try {
   await newcomer.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).click();
   assert.match(await newcomer.getByRole('dialog').textContent(), /This leaves £19,410 of your/);
 
+  step = 'investments on the Spending page';
+  // Logged, seen, found, changed and deleted there; never counted as spending, always taken off the balance
+  const inv = await open(seed), iTab = n => inv.getByRole('tab', { name: n }).click(), iDlg = inv.getByRole('dialog'), row$ = t => inv.locator('.item-row', { hasText: t });
+  const sum$ = async () => (await inv.locator('.summary').textContent()).replace(/\s+/g, ' '), bal = async () => { await iTab('Home'); const b = await inv.locator('.balance-gbp').textContent(); await iTab('Spending'); return b; };
+  const items$ = () => inv.evaluate(() => JSON.parse(localStorage.getItem('setu-v1')).items);
+  await inv.setViewportSize({ width: 320, height: 640 });
+  await inv.goto(BASE);
+  await iTab('Spending');
+  await inv.getByRole('button', { name: 'Add spending' }).click();
+  await iDlg.getByRole('button', { name: 'Investments' }).click();
+  await iDlg.getByLabel('Amount in pounds').fill('200');
+  await iDlg.getByLabel(/What for/).fill('Vanguard');
+  await shot('invest-sheet-320', inv);
+  await iDlg.getByRole('button', { name: 'Add', exact: true }).click();
+  assert.match(await row$('Vanguard').textContent(), /Investments.*£200\.00/s);
+  assert.match(await sum$(), /£510\.00.*£90.*of £600 budget.*£200\.00/);
+  assert.equal(await inv.locator('.day-total').first().textContent(), '£4.00 · £200.00 invested'); // the coffee is still the day's spending
+  assert.equal(await bal(), '£1,615');
+  await shot('invest-list-320', inv);
+  const chips = inv.getByRole('group', { name: 'Filter by category' });
+  await chips.getByRole('button', { name: 'Investments' }).click();
+  assert.equal(await inv.locator('.item-row').count(), 1);
+  assert.equal(await inv.locator('.day-total').textContent(), '£200.00 invested');
+  await chips.getByRole('button', { name: 'Groceries' }).click();
+  assert.equal(await row$('Vanguard').count(), 0);
+  await chips.getByRole('button', { name: 'All' }).click();
+  await inv.getByLabel('Search spending').fill('investm');
+  assert.equal(await inv.locator('.item-row').count(), 1);
+  await row$('Vanguard').click();
+  assert.equal(await iDlg.getByRole('button', { name: 'Investments' }).getAttribute('aria-pressed'), 'true');
+  await iDlg.getByLabel('Amount in pounds').fill('150');
+  await iDlg.getByRole('button', { name: 'Save changes' }).click();
+  assert.deepEqual((await items$()).filter(x => x.cat === 'invest').map(x => [x.amt, x.note]), [[150, 'Vanguard']]);
+  await inv.getByLabel('Search spending').fill('');
+  // Moved to a spending category and back
+  const move = async c => { await row$('Vanguard').click(); await iDlg.getByRole('button', { name: c }).click(); await iDlg.getByRole('button', { name: 'Save changes' }).click(); };
+  await move('Shopping');
+  assert.match(await sum$(), /£660\.00.*Over budget/);
+  await move('Investments');
+  assert.match(await sum$(), /£510\.00/);
+  await row$('Vanguard').click();
+  await iDlg.getByRole('button', { name: 'Delete' }).click();
+  assert.deepEqual(await items$(), seed.items);
+  assert.equal(await bal(), '£1,815');
+  // Typed in the quick form, and budgets still list only spending
+  await inv.getByRole('button', { name: 'Say it' }).click();
+  await iDlg.getByLabel('What you spent').fill('£75 investments');
+  assert.equal(await iDlg.getByLabel('Category').inputValue(), 'invest');
+  await iDlg.getByRole('button', { name: 'Add', exact: true }).click();
+  await iDlg.waitFor({ state: 'detached' });
+  assert.equal((await items$()).at(-1).cat, 'invest');
+  await inv.getByRole('button', { name: 'Budgets', exact: true }).click();
+  await iDlg.getByLabel('Groceries').waitFor();
+  assert.equal(await iDlg.getByText('Investments').count(), 0);
+  await iDlg.getByRole('button', { name: 'Save', exact: false }).click();
+  await iDlg.waitFor({ state: 'detached' });
+  assert.deepEqual(await inv.evaluate(() => JSON.parse(localStorage.getItem('setu-v1')).cats.map(c => c.k)), ['groceries', 'transport', 'eating', 'shopping', 'other']);
+  for (const w of [320, 390, 768, 1280, 1920]) {
+    await inv.setViewportSize({ width: w, height: 800 });
+    assert.ok(await inv.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `Spending scrolls sideways at ${w}px`);
+    if (w === 1280) await shot('invest-1280', inv);
+  }
+
   step = 'past months, flagged bills, empty device, widths, dark';
   await page.getByRole('button', { name: 'Previous month' }).click();
   assert.equal(await page.getByTestId('today-left').count(), 0);
