@@ -85,23 +85,24 @@ const applies = (s: AppState, c: Commitment, key: string) => falls(c, key) && !s
 export const skippedFor = (s: AppState, key: string): Commitment[] =>
   s.profile ? commitments(s.profile).filter(c => falls(c, key) && !!s.skip?.[key]?.[c.key]) : [];
 
-/** `month`: the month it belongs to, and where its tick is kept. Differs from the month it's listed in only around an early or late pay day. */
+/** `month`: the month it belongs to, and where its tick is kept. Differs from the month it's listed in only around an early pay day. */
 export interface Bill extends Commitment { month: string; due: string; paid: boolean; amtGBP: number }
 type PayMap = Record<string, Record<string, { st: string; amt?: number }>>;
 
 /** Bills charged in the month, in the order they leave. A bill counts as paid from its due date unless ticked otherwise.
- *  Due dates come from the usual pay day. When pay came early or late, each bill is listed in the one month its date is now in. */
+ *  Due dates come from the usual pay day. When the next pay came early, bills due from that day on are listed in the next month instead.
+ *  When it came late, bills stay in their own month, also those due before the pay came. */
 export function billsFor(s: AppState, key: string, fx: number, today: string): Bill[] {
   if (!s.profile) return [];
   const r = periodRange(s, key), auto = s.profile.autoPaid !== false, all = commitments(s.profile);
-  return [-1, 0, 1].map(n => shiftKey(key, n)).flatMap(month => all.filter(c => applies(s, c, month)).map(c => {
+  return [shiftKey(key, -1), key].flatMap(month => all.filter(c => applies(s, c, month)).map(c => {
     const ticks = (s.pay as unknown as PayMap | undefined)?.[month] ?? {};
     // Earlier versions of this app saved India ticks under in:/inv: instead of the legacy item: key.
     const id = c.key.replace(/^item:/, ''), o = ticks[c.key] ?? (c.grp === 'in' ? ticks['in:' + id] ?? ticks['inv:' + id] : undefined);
     const due = dueIn(s, month, c.day), paid = o ? o.st === 'paid' : auto && due <= today;
     const amt = o?.st === 'paid' && o.amt != null ? num(o.amt) : c.amt;
     return { ...c, month, due, paid, amt, amtGBP: c.cur === 'inr' ? amt / fx : amt };
-  })).filter(b => b.due >= r.start && b.due <= r.end).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  })).filter(b => (b.month < key ? b.due >= r.start : b.due <= r.end)).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
 }
 
 export function togglePaid(s: AppState, b: Bill): AppState {

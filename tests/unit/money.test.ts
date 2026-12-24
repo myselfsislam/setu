@@ -151,6 +151,13 @@ test('around an early pay day a bill is listed once, and changing the pay date a
   assert.equal(bank(back).toFixed(2), '6919.26'); assert.deepEqual(list(back, D), ['gas 2027-01-01 false', 'tv 2027-01-23 false']);
 });
 
+test('late pay: bills due before it came still count in the new month', () => {
+  const s = st({ payday: 1, rent: 1250, rentDay: 1, ukItems: [uk('tax', 142, 5)] }, { months: { '2026-12': { salary: 3900, paidOn: '2026-12-04' } } });
+  const at = (k: string) => billsFor(s, k, 125, '2026-12-15').map(b => `${b.name} ${b.due}`);
+  assert.deepEqual(at('2026-12'), ['Rent 2026-12-01', 'tax 2026-12-05']); assert.deepEqual(at('2026-11'), ['Rent 2026-11-01', 'tax 2026-11-05']);
+  assert.equal(balance(s, '2026-12', 125, '2026-12-15', 0).bank, 2508);
+});
+
 test('every payment is listed exactly once, whatever day pay came on', () => {
   let seed = 11; const r = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
   for (let i = 0; i < 300; i++) {
