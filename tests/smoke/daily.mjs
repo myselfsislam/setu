@@ -306,7 +306,12 @@ try {
   const lineX = (await nm.locator('.week .line').boundingBox()).x, dayX = (await days.nth(6).boundingBox()).x;
   assert.ok(Math.abs(lineX - dayX) < 1, 'the budget line starts with the new month');
   assert.deepEqual(await nm.locator('.week .day').allTextContents(), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
-  for (const w of [320, 390, 1280]) { await nm.setViewportSize({ width: w, height: 800 }); if (SHOTS) await nm.locator('.today').screenshot({ path: `${SHOTS}/newmonth-${w}.png` }); }
+  for (const w of [320, 390, 768, 1280, 1920]) {
+    await nm.setViewportSize({ width: w, height: 800 });
+    const off = await days.evaluateAll(ls => ls.map(l => { const mid = s => { const b = l.querySelector(s).getBoundingClientRect(); return b.x + b.width / 2; }; return Math.abs(mid('.col i') - mid('.day')); }));
+    assert.ok(off.length === 7 && Math.max(...off) < 1, `bars are off their day letters at ${w}px: ${off}`);
+    if (SHOTS) await nm.locator('.today').screenshot({ path: `${SHOTS}/newmonth-${w}.png` });
+  }
   await nm.emulateMedia({ colorScheme: 'light' }); if (SHOTS) await nm.locator('.today').screenshot({ path: `${SHOTS}/newmonth-light.png` });
   await tab('Home'); // the first page is past midnight, on the 20th, with pay day on the 1st: nothing is grey
   assert.equal(await page.locator('.week li.old').count(), 0);

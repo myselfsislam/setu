@@ -73,7 +73,8 @@
   .lnk { color: var(--accent-ink); font-weight: 600; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .week-head { font-size: 13px; font-weight: 600; margin-top: 16px; }
   .week { position: relative; list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 10px; }
-  .col { display: flex; align-items: flex-end; height: 56px; border-bottom: 1px solid var(--rule); }
+  /* Centred here, not by margins on the bar: wide.css clears the margins of everything in a .col */
+  .col { display: flex; align-items: flex-end; justify-content: center; height: 56px; border-bottom: 1px solid var(--rule); }
   .col i { width: 100%; max-width: 32px; margin: 0 auto; border-radius: 4px 4px 0 0; background: var(--meter-cash); }
   .now .col i { background: var(--meter-sns); }
   .hi .col i { background: var(--meter-over); }
