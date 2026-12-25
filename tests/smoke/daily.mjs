@@ -291,6 +291,27 @@ try {
     if (w === 1280) await shot('invest-1280', inv);
   }
 
+  step = 'a new month: last month is grey in the 7-day chart';
+  // Pay day is today (19th): £36 on the 15th was last month, the £4 coffee is this month
+  const nm = await open({ ...seed, profile: { ...seed.profile, payday: 19 } }, { colorScheme: 'dark' }), days = nm.locator('.week li:not(.line)');
+  const css = (i, p, sel = '.col i') => days.nth(i).evaluate((e, [p, sel]) => getComputedStyle(sel ? e.querySelector(sel) : e, sel ? null : '::before')[p], [p, sel]);
+  await nm.setViewportSize({ width: 320, height: 800 });
+  await nm.goto(BASE);
+  assert.match(await nm.locator('.week-head').textContent(), /Last 7 days \(grey: last month\).*£4 spent this month/);
+  assert.equal(await nm.locator('.week li.old').count(), 6);
+  assert.match(await days.nth(2).locator('.vh').textContent(), /^15 Dec.*£36\.00, last month$/);
+  assert.equal(await css(2, 'backgroundColor'), 'rgb(91, 107, 130)'); // over the daily budget, and still grey
+  assert.notEqual(await css(6, 'backgroundColor'), 'rgb(91, 107, 130)');
+  assert.deepEqual([await css(6, 'content', ''), await css(5, 'content', '')], ['""', 'none']); // the divider, once
+  const lineX = (await nm.locator('.week .line').boundingBox()).x, dayX = (await days.nth(6).boundingBox()).x;
+  assert.ok(Math.abs(lineX - dayX) < 1, 'the budget line starts with the new month');
+  assert.deepEqual(await nm.locator('.week .day').allTextContents(), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+  for (const w of [320, 390, 1280]) { await nm.setViewportSize({ width: w, height: 800 }); if (SHOTS) await nm.locator('.today').screenshot({ path: `${SHOTS}/newmonth-${w}.png` }); }
+  await nm.emulateMedia({ colorScheme: 'light' }); if (SHOTS) await nm.locator('.today').screenshot({ path: `${SHOTS}/newmonth-light.png` });
+  await tab('Home'); // the first page is past midnight, on the 20th, with pay day on the 1st: nothing is grey
+  assert.equal(await page.locator('.week li.old').count(), 0);
+  assert.match(await page.locator('.week-head').textContent(), /^Last 7 days£\d+ spent$/);
+
   step = 'past months, flagged bills, empty device, widths, dark';
   await page.getByRole('button', { name: 'Previous month' }).click();
   assert.equal(await page.getByTestId('today-left').count(), 0);

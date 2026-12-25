@@ -116,7 +116,7 @@
     {#if B.toPay > 0 || isCurrentMonth}
     <div class="ahead">
       <button class="ahead-row" on:click={() => activeTab.set('bills')} data-testid="still-to-pay">
-        <span>Still to pay{#if nextBill}<small>{B.toPayList.length} bill{B.toPayList.length === 1 ? '' : 's'} · {nextBill.due < $today ? 'overdue' : 'next'}: {nextBill.name}, {shortDate(nextBill.due)}</small>{:else}<small>No UK bills left this month</small>{/if}</span>
+        <span>Still to pay<small>{nextBill ? `${B.toPayList.length} bill${B.toPayList.length === 1 ? '' : 's'} · ${nextBill.due < $today ? 'overdue' : 'next'}: ${nextBill.name}, ${shortDate(nextBill.due)}` : 'No UK bills left this month'}</small></span>
         <b>{gbp(B.toPay)} <i aria-hidden="true">›</i></b>
       </button>
       <div class="ahead-row">

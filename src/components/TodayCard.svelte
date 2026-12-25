@@ -11,10 +11,10 @@
 
   let adding = false;
   $: over = T.left < 0;
-  $: pct = T.allow > 0 ? Math.min(100, (T.spent / T.allow) * 100) : T.spent > 0 ? 100 : 0;
+  $: pct = Math.min(100, (T.spent / T.allow) * 100) || 0;   // nothing allowed: full once anything is spent
   $: top = Math.max(1, T.perDay, ...T.week.map(d => d.spent));
-  $: weekTotal = T.week.reduce((t, d) => t + d.spent, 0);
-  const letter = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'narrow' });
+  // Days from last month stay visible in grey, but never count towards this month.
+  $: weekTotal = T.week.slice(T.old).reduce((t, d) => t + d.spent, 0);
 </script>
 
 <section class="card today" aria-labelledby="today-h">
@@ -41,16 +41,17 @@
   <p class="sub"><button class="lnk" on:click={() => activeTab.set('settings')}>Set a budget</button> to see what you can spend each day.</p>
   {/if}
 
-  <div class="week-head"><span>Last 7 days</span><button class="lnk" on:click={() => activeTab.set('spend')}>{gbp(weekTotal)} spent</button></div>
+  <div class="week-head"><span>Last 7 days{T.old ? ' (grey: last month)' : ''}</span><button class="lnk" on:click={() => activeTab.set('spend')}>{gbp(weekTotal)} spent{T.old ? ' this month' : ''}</button></div>
   <ol class="week">
     {#each T.week as d, i (d.day)}
-    <li class:now={i === 6} class:hi={budget > 0 && d.spent > T.perDay}>
-      <span class="vh">{shortDate(d.day)}: {gbp2(d.spent)}</span>
-      <span class="col" aria-hidden="true" title="{shortDate(d.day)}: {gbp2(d.spent)}"><i style="height:{(d.spent / top) * 100}%"></i></span>
-      <span class="day" aria-hidden="true">{letter(d.day)}</span>
+    {@const label = `${shortDate(d.day)}: ${gbp2(d.spent)}${i < T.old ? ', last month' : ''}`}
+    <li class:now={i === 6} class:old={i < T.old} class:hi={budget > 0 && d.spent > T.perDay}>
+      <span class="vh">{label}</span>
+      <span class="col" aria-hidden="true" title={label}><i style="height:{(d.spent / top) * 100}%"></i></span>
+      <span class="day" aria-hidden="true">{'SMTWTFS'[new Date(d.day).getUTCDay()]}</span>
     </li>
     {/each}
-    {#if budget > 0}<li class="line" aria-hidden="true" style="--y:{T.perDay / top}"></li>{/if}
+    <li class="line" aria-hidden="true" hidden={budget <= 0} style="--y:{T.perDay / top};grid-column:{T.old + 1} / -1"></li>
   </ol>
   {#if budget > 0}<p class="key">Dashed line: your budget spread evenly, {gbp(T.perDay)} a day</p>{/if}
 </section>
@@ -76,6 +77,11 @@
   .col i { width: 100%; max-width: 32px; margin: 0 auto; border-radius: 4px 4px 0 0; background: var(--meter-cash); }
   .now .col i { background: var(--meter-sns); }
   .hi .col i { background: var(--meter-over); }
+  .old .col i { background: var(--field-border); }
+  /* The new month starts here */
+  .week li { position: relative; }
+  .week .line { position: absolute; }
+  .old + :not(.old, .line)::before { content: ''; position: absolute; left: -5px; top: 0; bottom: 0; border-left: 1.5px solid var(--text-2); }
   .day { display: block; text-align: center; font-size: 11px; color: var(--text-2); margin-top: 4px; }
   .now .day { color: var(--ink); font-weight: 700; }
   .line { position: absolute; left: 0; right: 0; top: calc(56px * (1 - var(--y))); border-top: 1.5px dashed var(--text-2); pointer-events: none; }

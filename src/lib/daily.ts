@@ -158,9 +158,10 @@ export function matchBank(s: AppState, key: string, shown: number, actual: numbe
 }
 
 // ── Today ──
+/** old: how many of the 7 days in `week` belong to last month, so are not part of this budget. */
 export interface Today {
   spent: number; allow: number; left: number; daysLeft: number; monthLeft: number;
-  week: { day: string; spent: number }[]; perDay: number; toCome: number; paced: boolean;
+  week: { day: string; spent: number }[]; old: number; perDay: number; toCome: number; paced: boolean;
 }
 /** What is left of the budget, shared equally over today and the days still to come. */
 export function todayStats(s: AppState, today: string, budget: number): Today {
@@ -172,7 +173,7 @@ export function todayStats(s: AppState, today: string, budget: number): Today {
   const day = daysBetween(r.start, today) + 1, paced = day >= 3 && total > 0;
   const toCome = paced ? (total / day) * (r.days - day) : Math.max(0, budget - total);
   return {
-    spent, allow, left: allow - spent, daysLeft, monthLeft: budget - total, perDay: budget / r.days, toCome, paced,
-    week: [6, 5, 4, 3, 2, 1, 0].map(n => { const d = addDays(today, -n); return { day: d, spent: on(d) }; }),
+    spent, allow, left: allow - spent, daysLeft, monthLeft: budget - total, perDay: budget / r.days, toCome, paced, old: Math.max(0, 7 - day),
+    week: [-6, -5, -4, -3, -2, -1, 0].map(n => addDays(today, n)).map(day => ({ day, spent: on(day) })),
   };
 }

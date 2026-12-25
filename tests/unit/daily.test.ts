@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balance, billsFor, commitments, dueIn, isoDay, matchBank, monthKey, needsMonth, periodRange, todayStats, togglePaid } from '../../src/lib/daily.ts';
+import { addDays, balance, billsFor, commitments, dueIn, isoDay, matchBank, monthKey, needsMonth, periodRange, todayStats, togglePaid } from '../../src/lib/daily.ts';
 import { billReminders, buildIcs } from '../../src/lib/reminders.ts';
 import type { AppState, Profile } from '../../src/lib/types.ts';
 import { freeze } from './helpers/fixtures.ts';
@@ -81,6 +81,18 @@ test('today: the rest of the budget is shared over the days left', () => {
   const first = todayStats(st({}), '2026-12-01', 600);
   assert.deepEqual([first.paced, first.toCome], [false, 600]);
   assert.equal(todayStats(st({}), '2026-12-31', 600).daysLeft, 1);
+});
+
+test('the 7-day chart marks days that belong to last month', () => {
+  const s = st({ payday: 25 }, { items: [spend('2026-12-24', 30), spend('2026-12-25', 5)] });
+  // The count must agree with the month each day is filed under, on every day of the changeover
+  const early = st({ payday: 25 }, { months: { '2026-12': { paidOn: '2026-12-18' } } }), late = st({ payday: 25 }, { months: { '2026-12': { paidOn: '2026-12-28' } } });
+  for (const x of [s, early, late, st({ payday: 31 }), st({})]) for (let d = '2026-12-01'; d < '2027-04-05'; d = addDays(d, 1)) {
+    const t = todayStats(x, d, 600);
+    assert.equal(t.old, t.week.filter(w => monthKey(x, w.day) !== monthKey(x, d)).length, d);
+  }
+  assert.deepEqual(['2026-12-24', '2026-12-25', '2026-12-27', '2026-12-31'].map(d => todayStats(s, d, 600).old), [0, 6, 4, 0]);
+  assert.equal(todayStats(early, '2026-12-19', 600).old, 5);
 });
 
 test('reminders: next unpaid date, repeat interval, month-end days, alert time, no amounts, safe text', () => {
