@@ -208,7 +208,7 @@ try {
   await isa.goto(BASE);
   await isa.getByRole('tab', { name: 'Wealth' }).click();
   assert.match(await it('isa-left').textContent(), /^£20,000 left/);
-  assert.ok(await isa.getByText('Open an ISA to list what you paid in.').isVisible());
+  assert.ok(await isa.getByText(/Open an ISA to list what you paid in/).isVisible());
   assert.ok(await isa.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'Wealth scrolls sideways at 320px');
   await shot('isa-320', isa);
   await isa.getByRole('button', { name: /Edit Plum.*Cash ISA/ }).click();
@@ -290,6 +290,69 @@ try {
     assert.ok(await inv.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `Spending scrolls sideways at ${w}px`);
     if (w === 1280) await shot('invest-1280', inv);
   }
+
+  step = 'an investment on the Spending page updates its ISA';
+  const lk = await open({ ...seed, holdings: [plum('c', 'cashisa', 390), plum('s', 'isa', 200)] }), kDlg = lk.getByRole('dialog'), kRow = t => lk.locator('.item-row', { hasText: t });
+  const kTab = n => lk.getByRole('tab', { name: n }).click(), into = () => kDlg.getByLabel('Paid into');
+  const isas = () => lk.evaluate(() => JSON.parse(localStorage.getItem('setu-v1')).holdings.map(h => [h.id, h.value, h.contrib.map(c => c[1])]));
+  const shut = () => kDlg.waitFor({ state: 'detached' });
+  await lk.setViewportSize({ width: 320, height: 640 });
+  await lk.goto(BASE); await kTab('Spending');
+  await lk.getByRole('button', { name: 'Add spending' }).click();
+  await kDlg.getByLabel('Amount in pounds').fill('50');
+  assert.equal(await into().count(), 0);   // only investments ask
+  await kDlg.getByRole('button', { name: 'Investments' }).click();
+  await kDlg.getByLabel(/What for/).fill('Vanguard');
+  await kDlg.getByRole('button', { name: 'Add', exact: true }).click();
+  await kDlg.getByText('Choose which ISA this went into').waitFor();   // two ISAs: never guessed
+  assert.equal(await into().evaluate(e => e === document.activeElement), true);
+  assert.deepEqual(await isas(), [['c', 390, []], ['s', 200, []]]);
+  await into().selectOption({ label: 'Plum Stocks & Shares ISA' });
+  await shot('isa-pick-320', lk);
+  await kDlg.getByRole('button', { name: 'Add', exact: true }).click(); await shut();
+  assert.deepEqual(await isas(), [['c', 390, []], ['s', 250, [50]]]);
+  await lk.getByRole('button', { name: 'Undo' }).click();
+  assert.deepEqual(await isas(), [['c', 390, []], ['s', 200, []]]);
+  // Again, this time kept: the last choice isn't there after Undo, so it asks again
+  await lk.getByRole('button', { name: 'Add spending' }).click();
+  await kDlg.getByLabel('Amount in pounds').fill('50');
+  await kDlg.getByLabel(/What for/).fill('Vanguard');
+  await kDlg.getByRole('button', { name: 'Investments' }).click();
+  await into().selectOption('s');
+  await kDlg.getByRole('button', { name: 'Add', exact: true }).click(); await shut();
+  await kTab('Wealth');
+  assert.match(await lk.getByRole('button', { name: /Edit Plum.*Stocks/ }).textContent(), /£250/);
+  assert.match(await lk.getByTestId('isa-left').textContent(), /^£19,950 left/);
+  await kTab('Spending');
+  await kRow('Vanguard').click();
+  assert.equal(await into().inputValue(), 's');
+  await kDlg.getByLabel('Amount in pounds').fill('80');
+  await into().selectOption('c');
+  await kDlg.getByRole('button', { name: 'Save changes' }).click(); await shut();
+  assert.deepEqual(await isas(), [['c', 470, [80]], ['s', 200, []]]);
+  await lk.getByRole('button', { name: 'Say it' }).click();
+  await kDlg.getByLabel('What you spent').fill('£75 investments');
+  assert.equal(await into().inputValue(), 'c');   // the one used last
+  await kDlg.getByRole('button', { name: 'Add', exact: true }).click(); await shut();
+  assert.deepEqual((await isas())[0], ['c', 545, [80, 75]]);
+  await kRow('Vanguard').click();
+  await kDlg.getByRole('button', { name: 'Delete' }).click(); await shut();
+  assert.deepEqual((await isas())[0], ['c', 465, [75]]);
+  // From Home too, and storage that is full changes nothing
+  await kTab('Home');
+  await lk.getByRole('button', { name: '+ Add spending' }).click();
+  await kDlg.getByLabel('Amount in pounds').fill('10');
+  await kDlg.getByRole('button', { name: 'Investments' }).click();
+  const before = await lk.evaluate(() => { const v = localStorage.getItem('setu-v1'); Storage.prototype._set = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; return v; });
+  await kDlg.getByRole('button', { name: 'Add', exact: true }).click();
+  await kDlg.getByText(/Couldn’t save/).waitFor();
+  assert.equal(await lk.evaluate(() => { Storage.prototype.setItem = Storage.prototype._set; return localStorage.getItem('setu-v1'); }), before);
+  await kDlg.getByRole('button', { name: 'Add', exact: true }).click(); await shut();
+  assert.deepEqual((await isas())[0], ['c', 475, [75, 10]]);
+  await lk.setViewportSize({ width: 1280, height: 800 });
+  await lk.getByRole('button', { name: '+ Add spending' }).click();
+  await kDlg.getByRole('button', { name: 'Investments' }).click();
+  await shot('isa-pick-1280', lk);
 
   step = 'a new month: last month is grey in the 7-day chart';
   // Pay day is today (19th): £36 on the 15th was last month, the £4 coffee is this month

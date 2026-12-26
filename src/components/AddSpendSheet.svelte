@@ -1,16 +1,17 @@
 <script lang="ts">
+  // LAZY chunk, shown by LazySheetHost: log or change one spending entry.
   import { onMount } from 'svelte';
   import { appState } from '$lib/store';
   import { today as day } from '$lib/clock';
   import { addDays } from '$lib/daily';
-  import { bottomSheet } from '$lib/actions/bottomSheet';
   import { allCats } from '$lib/categories';
-  import type { SpendItem } from '$lib/types';
+  import { addEntries, changeEntry, payable, removeEntry, usualIsa } from '$lib/wealth/isaLink';
+  import IsaPick from './IsaPick.svelte';
+  import type { SheetPayload, SheetResult, SpendItem } from '$lib/types';
 
-  export let editItem: SpendItem | null = null;
-
-  export let onClose: () => void;
-  export let onSaved: (item: SpendItem | null) => void = () => {};
+  export let payload: SheetPayload = {};
+  export let onClose: (r?: SheetResult) => void;
+  const editItem = payload.item ?? null, onSaved = payload.onSaved ?? (() => {});
 
   $: C = allCats($appState);
 
@@ -19,6 +20,9 @@
   let selectedCat = 'other';
   let dateStr = '';
   let amtEl: HTMLInputElement;
+  // An entry saved without an ISA stays that way until one is chosen
+  const was = editItem?.cat === 'invest' ? editItem.isa ?? 'none' : undefined;
+  let isa = was ?? usualIsa($appState), missing = false, err = '';
 
   $: today = $day;
 
@@ -40,6 +44,9 @@
     const a = parseFloat(amt);
     if (!(a > 0)) { amtEl?.focus(); return; }
 
+    const invest = selectedCat === 'invest', canPick = payable($appState).length > 0;
+    if (invest && canPick && !isa) { missing = true; return; }
+
     const dt = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : today;
     const item: SpendItem = {
       id:      editItem?.id ?? uid(),
@@ -48,23 +55,20 @@
       amt:     Math.round(a * 100) / 100,
       note:    note.trim() || undefined,
       created: editItem?.created ?? Date.now(),
+      isa:     invest && isa && isa !== 'none' ? isa : undefined,
     };
 
-    appState.update(s => {
-      if (editItem) {
-        return { ...s, items: s.items.map(x => x.id === item.id ? item : x) };
-      } else {
-        return { ...s, items: [...s.items, item] };
-      }
-    });
-
-    onSaved(item);
+    if (!write(s => (editItem ? changeEntry(s, item, today) : addEntries(s, [item], today)))) return;
+    onSaved(item, () => appState.update(s => removeEntry(s, item.id, $day)));
     onClose();
+  }
+  function write(fn: Parameters<typeof appState.tryUpdate>[0]): boolean {
+    err = appState.tryUpdate(fn).ok ? '' : 'Couldn’t save: storage on this device is full or blocked. Nothing has changed.';
+    return !err;
   }
 
   function handleDelete() {
-    if (!editItem) return;
-    appState.update(s => ({ ...s, items: s.items.filter(x => x.id !== editItem!.id) }));
+    if (!editItem || !write(s => removeEntry(s, editItem.id, today))) return;
     onSaved(null);
     onClose();
   }
@@ -73,130 +77,79 @@
   $: minDate = addDays(today, -366);
 </script>
 
-<!-- Backdrop -->
-<div class="sheet-backdrop" use:bottomSheet={onClose} on:click|self={onClose} role="presentation">
-  <div class="sheet" role="dialog" aria-modal="true"
-       aria-label={editItem ? 'Edit spending item' : 'Add spending'}>
+<!-- Amount — big and prominent -->
+<div class="amt-wrap">
+  <span class="amt-prefix">£</span>
+  <input
+    bind:this={amtEl}
+    bind:value={amt}
+    type="number"
+    inputmode="decimal"
+    step="any"
+    min="0"
+    placeholder="0.00"
+    class="amt-input"
+    aria-label="Amount in pounds"
+    on:keydown={e => e.key === 'Enter' && handleSave()}
+  />
+</div>
 
-    <div class="sheet-handle"></div>
+<!-- Note -->
+<label class="field">
+  <span>What for? <span class="opt">(optional)</span></span>
+  <input
+    bind:value={note}
+    type="text"
+    placeholder="e.g. Tesco, Uber, Lunch"
+    maxlength="60"
+    on:keydown={e => e.key === 'Enter' && handleSave()}
+  />
+</label>
 
-    <h2 class="sheet-title">{editItem ? 'Edit entry' : 'Log spending'}</h2>
+<!-- Category chips -->
+<div class="cat-label">Category</div>
+<div class="cat-chips">
+  {#each C as c}
+  <button
+    class="cat-chip"
+    class:active={selectedCat === c.k}
+    style="--cc:{c.color}"
+    on:click={() => selectedCat = c.k}
+    aria-pressed={selectedCat === c.k}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true">{@html c.icon}</svg>
+    {c.label}
+  </button>
+  {/each}
+</div>
 
-    <!-- Amount — big and prominent -->
-    <div class="amt-wrap">
-      <span class="amt-prefix">£</span>
-      <input
-        bind:this={amtEl}
-        bind:value={amt}
-        type="number"
-        inputmode="decimal"
-        step="any"
-        min="0"
-        placeholder="0.00"
-        class="amt-input"
-        aria-label="Amount in pounds"
-        on:keydown={e => e.key === 'Enter' && handleSave()}
-      />
-    </div>
+{#if selectedCat === 'invest'}<IsaPick bind:value={isa} amt={parseFloat(amt)} {was} {missing} />{/if}
 
-    <!-- Note -->
-    <label class="field">
-      <span>What for? <span class="opt">(optional)</span></span>
-      <input
-        bind:value={note}
-        type="text"
-        placeholder="e.g. Tesco, Uber, Lunch"
-        maxlength="60"
-        on:keydown={e => e.key === 'Enter' && handleSave()}
-      />
-    </label>
+<!-- Date (collapsed unless tapping "today") -->
+<label class="field date-field">
+  <span>Date</span>
+  <input
+    bind:value={dateStr}
+    type="date"
+    min={minDate}
+    max={today}
+  />
+</label>
 
-    <!-- Category chips -->
-    <div class="cat-label">Category</div>
-    <div class="cat-chips">
-      {#each C as c}
-      <button
-        class="cat-chip"
-        class:active={selectedCat === c.k}
-        style="--cc:{c.color}"
-        on:click={() => selectedCat = c.k}
-        aria-pressed={selectedCat === c.k}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">{@html c.icon}</svg>
-        {c.label}
-      </button>
-      {/each}
-    </div>
-
-    <!-- Date (collapsed unless tapping "today") -->
-    <label class="field date-field">
-      <span>Date</span>
-      <input
-        bind:value={dateStr}
-        type="date"
-        min={minDate}
-        max={today}
-      />
-    </label>
-
-    <!-- Actions -->
-    <div class="acts">
-      {#if editItem}
-      <button class="btn btn-ghost btn-sm del-btn" on:click={handleDelete}>Delete</button>
-      {/if}
-      <button class="btn btn-ghost btn-sm" on:click={onClose}>Cancel</button>
-      <button class="btn btn-primary" on:click={handleSave}>
-        {editItem ? 'Save changes' : 'Add'}
-      </button>
-    </div>
-  </div>
+{#if err}<p class="err" role="alert">{err}</p>{/if}
+<!-- Actions -->
+<div class="acts">
+  {#if editItem}
+  <button class="btn btn-ghost btn-sm del-btn" on:click={handleDelete}>Delete</button>
+  {/if}
+  <button class="btn btn-ghost btn-sm" on:click={() => onClose()}>Cancel</button>
+  <button class="btn btn-primary" on:click={handleSave}>
+    {editItem ? 'Save changes' : 'Add'}
+  </button>
 </div>
 
 <style>
-  .sheet-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,.45);
-    z-index: 100;
-    display: flex;
-    align-items: flex-end;
-    animation: fade-in .15s ease;
-  }
-
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
-  }
-
-  .sheet {
-    background: var(--card);
-    border-radius: 24px 24px 0 0;
-    padding: 12px 20px 0;
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
-    width: 100%;
-    max-width: 560px;
-    margin: 0 auto;
-    animation: slide-up .22s cubic-bezier(.32,0,.67,0);
-  }
-
-  @keyframes slide-up {
-    from { transform: translateY(60%); }
-    to   { transform: translateY(0); }
-  }
-
-  .sheet-handle {
-    width: 36px; height: 4px;
-    border-radius: 2px;
-    background: var(--rule);
-    margin: 0 auto 16px;
-  }
-
-  .sheet-title {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--ink);
-    margin-bottom: 20px;
-  }
+  .err { color: var(--neg-ink); font-size: 14px; margin-bottom: 10px; }
 
   /* Amount */
   .amt-wrap {

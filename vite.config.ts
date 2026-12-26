@@ -14,7 +14,7 @@ export default defineConfig({
   plugins: [
     svelte(),
     setuCsp(),                                          // SEC-D1: build only
-    bundleBudget({ eager: 177_705, lazy: 147_000 }),     // L-15 / ADR-006: hard caps, build only. Lazy was 125,000 until QuickSheet (21 KB)
+    bundleBudget({ eager: 177_705, lazy: 156_000 }),     // L-15 / ADR-006: hard caps, build only. Lazy was 125,000 until QuickSheet (21 KB), 147,000 until AddSpendSheet moved out of eager
   ],
   root: '.',
   base: '/setu/',

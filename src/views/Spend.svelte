@@ -6,7 +6,7 @@
   import { allCats, catColor, catIcon, isInv, newestFirst } from '$lib/categories';
   import SumRow from '../components/SumRow.svelte';
   import QuickAdd from '../components/QuickAdd.svelte';
-  import AddSpendSheet from '../components/AddSpendSheet.svelte';
+  import LazySheetHost from '../components/LazySheetHost.svelte';
   import type { MoneyForm, SpendItem } from '$lib/types';
 
   // ---- Month ----
@@ -71,6 +71,7 @@
   let sheetOpen = false;
   let editingItem: SpendItem | null = null;
   let lastAdded: SpendItem | null = null;
+  let undoAdd: (() => void) | undefined;
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
 
   function openAdd() {
@@ -83,10 +84,11 @@
     sheetOpen = true;
   }
 
-  function handleSaved(item: SpendItem | null) {   // null = deleted
+  function handleSaved(item: SpendItem | null, undoIt?: () => void) {   // null = deleted
     if (!item) lastAdded = null;
     else if (!editingItem) {
       lastAdded = item;
+      undoAdd = undoIt;
       clearTimeout(undoTimer);
       undoTimer = setTimeout(() => { lastAdded = null; }, 6000);
     }
@@ -94,8 +96,7 @@
 
   function undo() {
     if (!lastAdded) return;
-    const id = lastAdded.id;
-    appState.update(s => ({ ...s, items: s.items.filter(x => x.id !== id) }));
+    undoAdd?.();
     lastAdded = null;
     clearTimeout(undoTimer);
   }
@@ -251,10 +252,11 @@
 </main>
 
 {#if sheetOpen}
-<AddSpendSheet
-  editItem={editingItem}
+<LazySheetHost
+  kind="spend"
+  title={editingItem ? 'Edit entry' : 'Log spending'}
+  payload={{ item: editingItem, onSaved: handleSaved }}
   onClose={() => sheetOpen = false}
-  onSaved={handleSaved}
 />
 {/if}
 

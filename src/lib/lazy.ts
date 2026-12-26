@@ -12,6 +12,7 @@ const LOADERS: Record<SheetKind, () => Promise<SheetModule>> = {
   holding: () => import('../components/HoldingSheet.svelte'),
   account: () => import('../components/AccountSheet.svelte'),
   quick: () => import('../components/QuickSheet.svelte'),
+  spend: () => import('../components/AddSpendSheet.svelte'),
 };
 const cache = new Map<SheetKind, Promise<SheetModule>>();
 const failedBefore = new Set<SheetKind>();
@@ -86,7 +87,7 @@ export function installPreloadGuard(): void {
   if (typeof window === 'undefined') return;
   window.addEventListener('vite:preloadError', (e: Event) => {
     const err = (e as Event & { payload?: { message?: string } }).payload;
-    const kind = /(Isa|Import|Money|Holding|Account|Quick)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
+    const kind = /(Isa|Import|Money|Holding|Account|Quick|Spend)Sheet/.exec(String(err?.message ?? ''))?.[1].toLowerCase() as SheetKind | undefined;
     if (kind) reason[kind] = err;
     e.preventDefault();   // every import in this file copes with a missing part
   });

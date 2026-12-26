@@ -3,7 +3,7 @@
   import { gbp, gbp2, shortDate } from '$lib/format';
   import type { Today } from '$lib/daily';
   import QuickAdd from './QuickAdd.svelte';
-  import AddSpendSheet from './AddSpendSheet.svelte';
+  import LazySheetHost from './LazySheetHost.svelte';
 
   export let T: Today;
   export let budget: number;
@@ -56,7 +56,7 @@
   {#if budget > 0}<p class="key">Dashed line: your budget spread evenly, {gbp(T.perDay)} a day</p>{/if}
 </section>
 
-{#if adding}<AddSpendSheet onClose={() => (adding = false)} />{/if}
+{#if adding}<LazySheetHost kind="spend" title="Log spending" onClose={() => (adding = false)} />{/if}
 
 <style>
   .quick-row { margin: 10px 0 14px; }

@@ -8,13 +8,15 @@
   import { addDays } from '$lib/daily';
   import { uid } from '$lib/moneyEdit';
   import { alreadyThere, joinHeard, parseBill, parseSpeech, type Draft } from '$lib/quickAdd';
+  import { addEntries, payable, usualIsa } from '$lib/wealth/isaLink';
+  import IsaPick from './IsaPick.svelte';
   import { NotAPicture, readPicture } from '$lib/ocr';
   import type { SheetPayload, SheetResult, SpendItem } from '$lib/types';
 
   let { payload, onClose }: { payload: SheetPayload; onClose: (r?: SheetResult) => void } = $props();
   // svelte-ignore state_referenced_locally
   const file = payload.file, C = allCats($appState);
-  type Row = { id: string; amt: string; note: string; cat: string; date: string; hint: string };
+  type Row = { id: string; amt: string; note: string; cat: string; date: string; hint: string; isa: string };
   let rows = $state<Row[]>([]), kept = $state<string[]>([]), err = $state(''), status = $state(''), text = $state('');
 
   function toRow(d: Draft): Row {
@@ -23,7 +25,7 @@
     else if (d.cur === 'other' && amt) { hint = `This isn’t in pounds (${amt}). Enter what you paid in £.`; amt = null; }
     else if (!amt) hint = file ? 'Setu couldn’t find the total. Enter it here.' : 'How much was it?';
     else if (!d.sure) hint = 'Setu isn’t sure this is the total. Check it against the bill.';
-    return { id: uid(), amt: amt ? amt.toFixed(2) : '', note: d.note, cat: d.cat, date: d.date, hint };
+    return { id: uid(), amt: amt ? amt.toFixed(2) : '', note: d.note, cat: d.cat, date: d.date, hint, isa: usualIsa($appState) };
   }
   const twin = (r: Row) => alreadyThere($appState.items, parseFloat(r.amt), r.date);
   const drop = (id: string) => (rows = rows.filter(r => r.id !== id));
@@ -118,15 +120,19 @@
 
   const good = (r: Row) => parseFloat(r.amt) >= 0.005 && parseFloat(r.amt) < 1e7;
   const minDay = $derived(addDays($today, -366));
+  let missing = $state(false);
   function save() {
     const bad = rows.find(r => !good(r));
     if (bad) { err = 'Enter an amount above £0.'; document.getElementById('q-' + bad.id)?.focus(); return; }
+    const picks = payable($appState).length > 0;
+    if (picks && rows.some(r => r.cat === 'invest' && !r.isa)) { missing = true; return; }
     const now = Date.now();
     const items: SpendItem[] = rows.map((r, i) => ({
       id: r.id, date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.date <= $today ? r.date : $today, cat: r.cat,
       amt: Math.round(parseFloat(r.amt) * 100) / 100, note: r.note.trim() || undefined, created: now + i,
+      isa: picks && r.cat === 'invest' && r.isa !== 'none' ? r.isa || undefined : undefined,
     }));
-    if (!appState.tryUpdate(s => ({ ...s, items: [...s.items, ...items] })).ok) { err = 'Couldn’t save: storage on this device is full or blocked. Nothing has changed.'; return; }
+    if (!appState.tryUpdate(s => addEntries(s, items, $today)).ok) { err = 'Couldn’t save: storage on this device is full or blocked. Nothing has changed.'; return; }
     const one = items[0];
     onClose({ message: items.length > 1 ? `Added ${items.length} to Spending` : `Added ${gbp2(one.amt)}${one.note ? ' · ' + one.note : ''}${one.date === $today ? '' : ', ' + shortDate(one.date)}` });
   }
@@ -162,6 +168,7 @@
       <label class="field set"><span class="field-label" aria-hidden="true">Category</span><select aria-label="Category" bind:value={r.cat}>{#each C as c}<option value={c.k}>{c.label}</option>{/each}</select></label>
       <label class="field set"><span class="field-label" aria-hidden="true">Date</span><input aria-label="Date" type="date" min={minDay} max={$today} bind:value={r.date} /></label>
     </div>
+    {#if r.cat === 'invest'}<IsaPick bind:value={r.isa} amt={parseFloat(r.amt)} {missing} />{/if}
     {#if r.hint}<p class="hint warn">{r.hint}</p>{/if}
     {#if t}<p class="hint warn">You already have {gbp2(t.amt)}{t.note ? ` for ${t.note}` : ''} on {shortDate(t.date)}. Add it only if this is another one.</p>{/if}
     {#if rows.length > 1}<button type="button" class="lnk" onclick={() => drop(r.id)}>Remove this one</button>{/if}

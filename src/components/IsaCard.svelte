@@ -42,7 +42,7 @@
     <span class="sns" style="width:{w(a.usedSns)}"></span>
     <span class="cash" style="width:{w(Math.max(0, Math.min(a.usedCash, cap - a.usedSns)))}"></span>
   </div>
-  <p class="legend"><span data-testid="isa-used">{gbp(a.used)}</span> used · S&amp;S {gbp(a.usedSns)} · Cash {gbp(a.usedCash)}<br>Open an ISA to list what you paid in.</p>
+  <p class="legend"><span data-testid="isa-used">{gbp(a.used)}</span> used · S&amp;S {gbp(a.usedSns)} · Cash {gbp(a.usedCash)}<br>Open an ISA to list what you paid in, or log it in Spending under Investments.</p>
   {#if !a.rules.confirmed}
     <p class="note">ISA rules for {label} aren't confirmed yet, so Setu is using {gbp(cap)}.</p>
   {/if}
